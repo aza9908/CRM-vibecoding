@@ -91,6 +91,8 @@ interface AudioMeta {
   mimeType?: string;
 }
 
+/** Category of the service lessons the deploy checks create (hidden in «ИИ-контроль»). */
+const SERVICE_CATEGORY = 'Служебное';
 /** Automatic protocol: a finished server recording quiet this long gets one. */
 const AUTO_QUIET_MS = 10 * 60_000;
 const AUTO_SWEEP_MS = 10 * 60_000;
@@ -303,21 +305,28 @@ export class AnalysisService implements OnModuleInit {
       .from(liveSessions)
       .where(and(eq(liveSessions.organizationId, orgId), inArray(liveSessions.id, ids)));
     const lessonIds = [...new Set(sessions.map((s) => s.lessonId).filter((x): x is string => !!x))];
-    const titles = new Map<string, string>();
+    const meta = new Map<string, { title: string; category: string | null }>();
     if (lessonIds.length) {
       for (const l of await this.db
-        .select({ id: lessons.id, title: lessons.title })
+        .select({ id: lessons.id, title: lessons.title, category: lessons.category })
         .from(lessons)
         .where(inArray(lessons.id, lessonIds))) {
-        titles.set(l.id, l.title);
+        meta.set(l.id, { title: l.title, category: l.category ?? null });
       }
     }
-    const items: AiControlItem[] = sessions.map((s) => {
+    // Service lessons of the automatic checks («Служебное») are not real lessons.
+    const isService = (lessonId: string | null) => {
+      const m = lessonId ? meta.get(lessonId) : undefined;
+      return m?.category === SERVICE_CATEGORY || (m?.title ?? '').startsWith('Проверка видеосвязи');
+    };
+    const items: AiControlItem[] = sessions.filter((s) => !isService(s.lessonId ?? null)).map((s) => {
       const a = latest.get(s.id) ?? null;
+      const m = s.lessonId ? meta.get(s.lessonId) : undefined;
       return {
         sessionId: s.id,
         lessonId: s.lessonId ?? null,
-        title: (s.lessonId ? titles.get(s.lessonId) : null) ?? a?.title ?? '—',
+        category: m?.category ?? null,
+        title: m?.title ?? a?.title ?? '—',
         date: (s.createdAt ?? new Date()).toISOString(),
         hasRecording: recorded.has(s.id),
         analysis: a ? this.toDto(a, false) : null,

@@ -340,6 +340,8 @@ export interface AiControlItem {
   sessionId: string;
   lessonId: string | null;
   title: string;
+  /** Company / group the lesson is filed under. */
+  category: string | null;
   /** When the lesson took place (session start), ISO. */
   date: string;
   /** The server copy of the call recording exists: «Сформировать протокол» works. */

@@ -1189,7 +1189,22 @@
         "tooMany": "Juda ko'p ishga tushirish. Bir necha daqiqadan keyin urinib ko'ring.",
         "error": "Ishga tushmadi. Qayta urinib ko'ring.",
         "agent1": "1-agent · bayonnoma",
-        "agent2": "2-agent · nazorat me'yori"
+        "agent2": "2-agent · nazorat me'yori",
+        "colLesson": "Dars",
+        "colProtocol": "Bayonnoma · 1-agent",
+        "colQuality": "Nazorat me'yori · 2-agent",
+        "filterAll": "Hammasi",
+        "filterWaiting": "Bayonnomasiz",
+        "filterFailed": "O'tmadi",
+        "filterPassed": "O'tdi",
+        "ready": "Tayyor",
+        "errorShort": "Xato",
+        "retry": "Qayta",
+        "noRec": "Yozuv yo'q",
+        "generateShort": "Tuzish",
+        "evaluateShort": "Baholash",
+        "noneInFilter": "Bu filtrda dars yo'q.",
+        "waitProtocol": "Avval bayonnoma"
       }
     }
   },

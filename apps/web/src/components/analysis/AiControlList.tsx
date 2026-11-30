@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { ChevronRight, ClipboardList, FileText, Loader2, ShieldCheck } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronRight, FileText, Loader2, RotateCcw, ShieldCheck } from 'lucide-react';
 import type { AiControlItem } from '@lms/shared';
 import { Link } from '@/i18n/routing';
 import { Button } from '@/components/ui/button';
@@ -11,22 +11,29 @@ import { useAiControl, useStartProtocol, useStartQuality } from '@/lib/api/lesso
 import { QualityBadge } from '@/components/analysis/LessonQuality';
 import { cn } from '@/lib/utils';
 
-const running = (i: AiControlItem) =>
-  i.analysis?.status === 'queued' || i.analysis?.status === 'processing';
+type Filter = 'all' | 'waiting' | 'failed' | 'passed';
 
-/** A labelled progress bar; without `value` it runs as an indeterminate stripe. */
-function Progress({ label, value }: { label: string; value?: number }) {
+const isRunning = (i: AiControlItem) =>
+  i.analysis?.status === 'queued' || i.analysis?.status === 'processing';
+const hasProtocol = (i: AiControlItem) => i.analysis?.status === 'done' && !!i.analysis.report?.protocol;
+const verdict = (i: AiControlItem) => i.analysis?.report?.quality?.verdict ?? null;
+
+/** Desktop grid: lesson | protocol | quality | open. */
+const GRID = 'md:grid md:grid-cols-[minmax(0,1fr)_13rem_13rem_2.5rem] md:items-center md:gap-4';
+
+/** Thin progress bar; without `value` an indeterminate stripe runs. */
+function Bar({ label, value }: { label: string; value?: number }) {
   return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-          {label}
+    <div className="w-full space-y-1">
+      <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+        <span className="inline-flex min-w-0 items-center gap-1 truncate">
+          <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden />
+          <span className="truncate">{label}</span>
         </span>
         {value != null ? <span className="tabular-nums">{Math.round(value)}%</span> : null}
       </div>
       <div
-        className="relative h-2 overflow-hidden rounded-full bg-muted"
+        className="relative h-1.5 overflow-hidden rounded-full bg-muted"
         role="progressbar"
         aria-label={label}
         aria-valuemin={0}
@@ -34,7 +41,7 @@ function Progress({ label, value }: { label: string; value?: number }) {
         aria-valuenow={value != null ? Math.round(value) : undefined}
       >
         {value != null ? (
-          <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${Math.max(3, value)}%` }} />
+          <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${Math.max(4, value)}%` }} />
         ) : (
           <div className="absolute inset-y-0 w-1/3 animate-[ai-progress_1.4s_ease-in-out_infinite] rounded-full bg-primary" />
         )}
@@ -43,7 +50,7 @@ function Progress({ label, value }: { label: string; value?: number }) {
   );
 }
 
-function errorText(err: unknown, t: (k: string) => string): string {
+function startError(err: unknown, t: (k: string) => string): string {
   if (err instanceof ApiError) {
     if (err.status === 429) return /ai_budget/.test(err.message) ? t('budget') : t('tooMany');
     if (err.status === 404) return t('noRecording');
@@ -51,119 +58,222 @@ function errorText(err: unknown, t: (k: string) => string): string {
   return t('error');
 }
 
+/** Small label shown on phones above each cell. */
+function CellLabel({ children }: { children: React.ReactNode }) {
+  return <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground md:hidden">{children}</p>;
+}
+
 function Row({ item }: { item: AiControlItem }) {
   const t = useTranslations('analysis.quality.page');
-  const ts = useTranslations('analysis.stage');
+  const ta = useTranslations('analysis');
   const locale = useLocale();
   const protocol = useStartProtocol();
   const quality = useStartQuality();
   const a = item.analysis;
-  const hasProtocol = a?.status === 'done' && !!a.report?.protocol;
   const q = a?.report?.quality;
-  const date = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const canGenerate = item.hasRecording && !running(item) && !hasProtocol;
-  const canEvaluate = hasProtocol && !item.qualityRunning;
+  const ready = hasProtocol(item);
+  const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const href = item.lessonId && a ? `/teacher/lessons/${item.lessonId}/reports/${item.sessionId}` : null;
   const err = protocol.error ?? quality.error;
+  const failReason = a?.status === 'failed' && a.error && ta.has(`errors.${a.error}`) ? ta(`errors.${a.error}`) : null;
+
+  // ── protocol cell ──
+  let protocolCell: React.ReactNode;
+  if (isRunning(item)) {
+    protocolCell = <Bar label={ta(`stage.${a!.stage}`)} value={a!.progress} />;
+  } else if (ready) {
+    protocolCell = (
+      <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
+        <CheckCircle2 className="h-4 w-4" aria-hidden />
+        {t('ready')}
+      </span>
+    );
+  } else if (a?.status === 'failed') {
+    protocolCell = (
+      <div className="flex items-center gap-2">
+        <span className="inline-flex items-center gap-1 text-sm text-red-600" title={failReason ?? undefined}>
+          <AlertCircle className="h-4 w-4" aria-hidden />
+          {t('errorShort')}
+        </span>
+        {item.hasRecording ? (
+          <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={protocol.isPending}
+            onClick={() => protocol.mutate({ sessionId: item.sessionId, locale })}>
+            <RotateCcw className="mr-1 h-3.5 w-3.5" aria-hidden />
+            {t('retry')}
+          </Button>
+        ) : null}
+      </div>
+    );
+  } else if (item.hasRecording) {
+    protocolCell = (
+      <Button size="sm" className="h-8" disabled={protocol.isPending}
+        onClick={() => protocol.mutate({ sessionId: item.sessionId, locale })}>
+        {protocol.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden /> : <FileText className="mr-1.5 h-4 w-4" aria-hidden />}
+        {t('generateShort')}
+      </Button>
+    );
+  } else {
+    protocolCell = <span className="text-sm text-muted-foreground">{t('noRec')}</span>;
+  }
+
+  // ── quality cell ──
+  let qualityCell: React.ReactNode;
+  if (item.qualityRunning) {
+    qualityCell = <Bar label={t('evaluating')} />;
+  } else if (q) {
+    qualityCell = (
+      <div className="flex items-center gap-1.5">
+        <QualityBadge quality={q} />
+        <Button size="icon" variant="ghost" className="h-7 w-7" title={t('reevaluate')} aria-label={t('reevaluate')}
+          disabled={quality.isPending} onClick={() => quality.mutate(item.sessionId)}>
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+        </Button>
+      </div>
+    );
+  } else if (ready) {
+    qualityCell = (
+      <Button size="sm" variant="outline" className="h-8" disabled={quality.isPending}
+        onClick={() => quality.mutate(item.sessionId)}>
+        {quality.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden /> : <ShieldCheck className="mr-1.5 h-4 w-4" aria-hidden />}
+        {t('evaluateShort')}
+      </Button>
+    );
+  } else {
+    qualityCell = <span className="text-sm text-muted-foreground">{isRunning(item) ? t('waitProtocol') : '—'}</span>;
+  }
 
   return (
-    <li className="space-y-3 px-4 py-4">
-      <div className="flex items-start gap-3">
-        <ClipboardList className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{item.title}</p>
-          <p className="text-xs text-muted-foreground">
+    <li className="px-4 py-3">
+      <div className={cn('space-y-3 md:space-y-0', GRID)}>
+        <div className="min-w-0">
+          <p className="line-clamp-2 text-sm font-medium leading-snug">{item.title}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {item.category ? `${item.category} · ` : ''}
             {date.format(new Date(item.date))}
-            {!item.hasRecording && !a ? ` · ${t('noRecording')}` : ''}
           </p>
         </div>
-        {q && !item.qualityRunning ? <QualityBadge quality={q} /> : null}
-      </div>
-
-      {/* Agent 1 — protocol */}
-      {running(item) ? (
-        <Progress label={`${t('agent1')}: ${ts(a!.stage)}`} value={a!.progress} />
-      ) : null}
-      {/* Agent 2 — «Норма контроля» */}
-      {item.qualityRunning ? <Progress label={`${t('agent2')}: ${t('evaluating')}`} /> : null}
-
-      <div className="flex flex-wrap items-center gap-2">
-        {canGenerate ? (
-          <Button
-            size="sm"
-            onClick={() => protocol.mutate({ sessionId: item.sessionId, locale })}
-            disabled={protocol.isPending}
-          >
-            <FileText className="mr-1.5 h-4 w-4" aria-hidden />
-            {a?.status === 'failed' ? t('regenerate') : t('generate')}
-          </Button>
-        ) : null}
-        {hasProtocol ? (
-          <Button
-            size="sm"
-            variant={q ? 'outline' : 'default'}
-            onClick={() => quality.mutate(item.sessionId)}
-            disabled={!canEvaluate || quality.isPending}
-          >
-            <ShieldCheck className="mr-1.5 h-4 w-4" aria-hidden />
-            {q ? t('reevaluate') : t('evaluate')}
-          </Button>
-        ) : null}
-        {a && item.lessonId ? (
-          <Button size="sm" variant="ghost" asChild>
-            <Link href={`/teacher/lessons/${item.lessonId}/reports/${item.sessionId}`}>
+        <div>
+          <CellLabel>{t('colProtocol')}</CellLabel>
+          {protocolCell}
+        </div>
+        <div>
+          <CellLabel>{t('colQuality')}</CellLabel>
+          {qualityCell}
+        </div>
+        <div className="hidden md:block">
+          {href && ready ? (
+            <Button size="icon" variant="ghost" className="h-8 w-8" asChild>
+              <Link href={href} aria-label={t('open')} title={t('open')}>
+                <ChevronRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+        {href && ready ? (
+          <Button size="sm" variant="ghost" className="-ml-2 h-8 md:hidden" asChild>
+            <Link href={href}>
               {t('open')}
               <ChevronRight className="ml-1 h-4 w-4" aria-hidden />
             </Link>
           </Button>
         ) : null}
-        {a?.status === 'failed' && !protocol.isPending ? (
-          <span className="text-xs text-red-600">{t('failed')}</span>
-        ) : null}
       </div>
-      {err ? <p className={cn('text-xs text-red-600')}>{errorText(err, t)}</p> : null}
+      {err ? <p className="mt-2 text-xs text-red-600">{startError(err, t)}</p> : null}
+      {!err && failReason ? <p className="mt-2 text-xs text-muted-foreground">{failReason}</p> : null}
     </li>
   );
 }
 
 /**
- * «ИИ-контроль»: every recorded lesson of the organisation with two buttons —
- * agent 1 «Сформировать протокол» and agent 2 «Оценить тренера» — and a live
- * progress bar for each, plus a small summary on top.
+ * «ИИ-контроль»: recorded lessons as one table — lesson, protocol (agent 1),
+ * «Норма контроля» (agent 2) — with filters, live progress bars and the
+ * buttons to run each agent. Lessons being processed come first.
  */
 export function AiControlList() {
   const t = useTranslations('analysis.quality.page');
   const { data, isLoading } = useAiControl();
+  const [filter, setFilter] = React.useState<Filter>('all');
   if (isLoading) {
     return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="…" />;
   }
-  const rows = data ?? [];
-  if (rows.length === 0) {
+  const all = [...(data ?? [])].sort(
+    (x, y) =>
+      Number(isRunning(y) || y.qualityRunning) - Number(isRunning(x) || x.qualityRunning) ||
+      y.date.localeCompare(x.date),
+  );
+  if (all.length === 0) {
     return <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">{t('empty')}</p>;
   }
-  const graded = rows.map((i) => i.analysis?.report?.quality).filter((q): q is NonNullable<typeof q> => !!q);
-  const passed = graded.filter((q) => q.verdict === 'pass').length;
+  const counts: Record<Filter, number> = {
+    all: all.length,
+    waiting: all.filter((i) => !hasProtocol(i)).length,
+    failed: all.filter((i) => verdict(i) === 'fail').length,
+    passed: all.filter((i) => verdict(i) === 'pass').length,
+  };
+  const rows = all.filter((i) =>
+    filter === 'all' ? true : filter === 'waiting' ? !hasProtocol(i) : verdict(i) === (filter === 'failed' ? 'fail' : 'pass'),
+  );
+  const graded = all.map((i) => i.analysis?.report?.quality).filter((q): q is NonNullable<typeof q> => !!q);
   const avg = graded.length ? Math.round(graded.reduce((s, q) => s + q.total, 0) / graded.length) : null;
+  const filters: { key: Filter; label: string }[] = [
+    { key: 'all', label: t('filterAll') },
+    { key: 'waiting', label: t('filterWaiting') },
+    { key: 'failed', label: t('filterFailed') },
+    { key: 'passed', label: t('filterPassed') },
+  ];
 
   return (
     <div className="space-y-4">
       <style>{`@keyframes ai-progress { 0% { left: -33%; } 100% { left: 100%; } }`}</style>
+
       <div className="grid grid-cols-3 gap-3">
         {[
-          { label: t('statPassed'), value: passed },
-          { label: t('statFailed'), value: graded.length - passed },
-          { label: t('statAvg'), value: avg ?? '—' },
+          { label: t('statPassed'), value: counts.passed, tone: 'text-emerald-600' },
+          { label: t('statFailed'), value: counts.failed, tone: 'text-red-600' },
+          { label: t('statAvg'), value: avg != null ? `${avg}/100` : '—', tone: '' },
         ].map((s) => (
           <div key={s.label} className="rounded-lg border bg-card p-3">
-            <p className="text-2xl font-bold tabular-nums">{s.value}</p>
+            <p className={cn('text-2xl font-bold tabular-nums', s.tone)}>{s.value}</p>
             <p className="text-xs text-muted-foreground">{s.label}</p>
           </div>
         ))}
       </div>
-      <ul className="divide-y rounded-lg border bg-card">
-        {rows.map((item) => (
-          <Row key={item.sessionId} item={item} />
+
+      <div className="flex flex-wrap gap-2" role="tablist">
+        {filters.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            role="tab"
+            aria-selected={filter === f.key}
+            onClick={() => setFilter(f.key)}
+            className={cn(
+              'rounded-full border px-3 py-1 text-sm transition-colors',
+              filter === f.key ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-muted',
+            )}
+          >
+            {f.label} <span className="tabular-nums opacity-70">{counts[f.key]}</span>
+          </button>
         ))}
-      </ul>
+      </div>
+
+      <div className="overflow-hidden rounded-lg border bg-card">
+        <div className={cn('hidden border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground', GRID)}>
+          <span>{t('colLesson')}</span>
+          <span>{t('colProtocol')}</span>
+          <span>{t('colQuality')}</span>
+          <span />
+        </div>
+        {rows.length === 0 ? (
+          <p className="p-6 text-sm text-muted-foreground">{t('noneInFilter')}</p>
+        ) : (
+          <ul className="divide-y">
+            {rows.map((item) => (
+              <Row key={item.sessionId} item={item} />
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

@@ -1189,7 +1189,22 @@
         "tooMany": "Too many runs. Try again in a few minutes.",
         "error": "Could not start. Try again.",
         "agent1": "Agent 1 · protocol",
-        "agent2": "Agent 2 · quality standard"
+        "agent2": "Agent 2 · quality standard",
+        "colLesson": "Lesson",
+        "colProtocol": "Protocol · agent 1",
+        "colQuality": "Quality standard · agent 2",
+        "filterAll": "All",
+        "filterWaiting": "No protocol",
+        "filterFailed": "Not passed",
+        "filterPassed": "Passed",
+        "ready": "Ready",
+        "errorShort": "Error",
+        "retry": "Retry",
+        "noRec": "No recording",
+        "generateShort": "Build",
+        "evaluateShort": "Score",
+        "noneInFilter": "No lessons in this filter.",
+        "waitProtocol": "Protocol first"
       }
     }
   },
