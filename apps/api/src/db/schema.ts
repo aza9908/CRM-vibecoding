@@ -348,6 +348,10 @@ export const lessonAnalyses = pgTable(
     transcript: text('transcript'),
     report: jsonb('report'),
     error: text('error'),
+    /** 'browser' (audio copy sent during the lesson) | 'recording' (server call recording). */
+    audioSource: text('audio_source'),
+    /** Times the job was started — a job cut by restarts is resumed at most a few times. */
+    attempts: integer('attempts').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
   },
@@ -355,6 +359,34 @@ export const lessonAnalyses = pgTable(
     recordingIdx: uniqueIndex('lesson_analyses_recording_idx').on(t.recordingId),
     sessionIdx: index('lesson_analyses_session_idx').on(t.sessionId, t.createdAt),
     lessonIdx: index('lesson_analyses_lesson_idx').on(t.lessonId, t.createdAt),
+  }),
+);
+
+/**
+ * Light log of what happened in a live session that otherwise lives only in
+ * the realtime gateway's memory — call joins / leaves, Q&A questions and
+ * their status, focus changes, «Помощник тренера» technical problems opening
+ * and closing. Written in small batches; read by the «Протокол урока» job.
+ * `actor` is an internal id (participant / user id or call peer id), never a
+ * name, phone or e-mail.
+ */
+export const sessionEvents = pgTable(
+  'session_events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => liveSessions.id, { onDelete: 'cascade' }),
+    organizationId: uuid('organization_id').references(() => organizations.id, {
+      onDelete: 'cascade',
+    }),
+    kind: text('kind').notNull(),
+    actor: text('actor'),
+    data: jsonb('data'),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    sessionIdx: index('session_events_session_idx').on(t.sessionId, t.at),
   }),
 );
 

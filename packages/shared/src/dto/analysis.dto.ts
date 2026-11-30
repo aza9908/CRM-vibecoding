@@ -14,6 +14,148 @@ const timestamp = z
   .regex(/^(\d{1,2}:)?\d{1,3}:\d{2}$/);
 const score = z.number().min(1).max(10);
 
+/**
+ * «Протокол урока» — what the trainer takes away after the lesson: what was
+ * actually covered against the plan, decisions and homework, open questions,
+ * who struggled, technical losses, keep / change, a ready message to the
+ * students and a short note for the next lesson. Written by the model from
+ * the transcript plus a digest of the session's signals. Every field is
+ * optional: analyses made before the protocol existed have none.
+ */
+const short = (max: number) => z.string().trim().min(1).max(max);
+
+export const LESSON_PROTOCOL_AGENDA_STATUSES = ['covered', 'partly', 'skipped', 'extra'] as const;
+export type LessonProtocolAgendaStatus = (typeof LESSON_PROTOCOL_AGENDA_STATUSES)[number];
+
+export const lessonProtocolSchema = z.object({
+  /** Planned items (lesson blocks) vs what the recording shows was covered. */
+  agenda: z
+    .array(
+      z.object({
+        title: short(200),
+        status: z.enum(LESSON_PROTOCOL_AGENDA_STATUSES),
+        at: timestamp.optional(),
+        note: z.string().trim().max(300).optional(),
+      }),
+    )
+    .max(30)
+    .optional(),
+  /** The lesson's course with time codes. */
+  timeline: z
+    .array(z.object({ at: timestamp, topic: short(200), note: z.string().trim().max(300).optional() }))
+    .max(30)
+    .optional(),
+  /** Decisions / agreements made with the group. */
+  decisions: z.array(short(300)).max(10).optional(),
+  /** Homework announced during the lesson. */
+  homework: z.array(short(300)).max(10).optional(),
+  /** Questions left without an answer (from the transcript and Q&A). */
+  openQuestions: z
+    .array(
+      z.object({
+        question: short(300),
+        source: z.enum(['transcript', 'qa', 'chat']).optional(),
+        at: timestamp.optional(),
+      }),
+    )
+    .max(15)
+    .optional(),
+  /** Learners who struggled (name for the trainer; the model only saw a label). */
+  struggled: z
+    .array(z.object({ learner: short(120), reason: short(300) }))
+    .max(20)
+    .optional(),
+  /** Learners who stayed silent all lesson. */
+  silent: z.array(short(120)).max(50).optional(),
+  /** Technical problems and what they cost. */
+  techIssues: z
+    .array(
+      z.object({
+        problem: short(200),
+        minutesLost: z.number().min(0).max(600).optional(),
+        note: z.string().trim().max(300).optional(),
+      }),
+    )
+    .max(10)
+    .optional(),
+  /** Minutes of the lesson lost to technical problems, in total (estimate). */
+  techMinutesLost: z.number().min(0).max(600).optional(),
+  /** What worked and should stay. */
+  keep: z
+    .array(z.object({ title: short(200), evidence: z.string().trim().max(400).optional() }))
+    .max(7)
+    .optional(),
+  /** What to change next time — concrete, each with evidence. */
+  change: z
+    .array(
+      z.object({
+        title: short(200),
+        action: short(400),
+        evidence: short(400),
+        at: timestamp.optional(),
+      }),
+    )
+    .max(7)
+    .optional(),
+  /** Ready message for the students: short recap + homework. */
+  studentMessage: z.string().trim().max(2000).optional(),
+  /** Three lines for the trainer's preparation of the next lesson. */
+  nextLessonNote: z.array(short(300)).max(3).optional(),
+});
+export type LessonProtocol = z.infer<typeof lessonProtocolSchema>;
+
+/**
+ * Facts the server collected about the session (not written by the model):
+ * shown next to the protocol so the trainer sees the numbers it is based on.
+ */
+export const lessonSignalsSchema = z.object({
+  attendance: z
+    .object({
+      joined: z.number().int().min(0),
+      peak: z.number().int().min(0).optional(),
+      leftEarly: z.number().int().min(0).optional(),
+      removed: z.number().int().min(0).optional(),
+    })
+    .optional(),
+  chat: z
+    .object({ messages: z.number().int().min(0), questions: z.number().int().min(0) })
+    .optional(),
+  qa: z.object({ asked: z.number().int().min(0), answered: z.number().int().min(0) }).optional(),
+  pulse: z
+    .array(
+      z.object({
+        question: z.string().max(200),
+        understanding: z.number().min(0).max(100),
+        answered: z.number().int().min(0),
+        eligible: z.number().int().min(0),
+      }),
+    )
+    .max(30)
+    .optional(),
+  tech: z
+    .array(
+      z.object({
+        kind: z.string().max(40),
+        count: z.number().int().min(0),
+        people: z.number().int().min(0),
+        minutes: z.number().min(0),
+      }),
+    )
+    .max(40)
+    .optional(),
+  tasks: z
+    .array(
+      z.object({
+        title: z.string().max(200),
+        answered: z.number().int().min(0),
+        total: z.number().int().min(0),
+      }),
+    )
+    .max(80)
+    .optional(),
+});
+export type LessonSignals = z.infer<typeof lessonSignalsSchema>;
+
 export const lessonAnalysisReportSchema = z.object({
   /** 2–4 sentences: what the lesson was and how it went. */
   summary: z.string().trim().min(1).max(2000),
@@ -71,6 +213,10 @@ export const lessonAnalysisReportSchema = z.object({
     .array(z.object({ at: timestamp, text: z.string().trim().min(1).max(400) }))
     .max(8)
     .optional(),
+  /** «Протокол урока» (absent in analyses made before it existed). */
+  protocol: lessonProtocolSchema.optional(),
+  /** Facts collected by the server (attached after validation, not by the model). */
+  signals: lessonSignalsSchema.optional(),
 });
 export type LessonAnalysisReport = z.infer<typeof lessonAnalysisReportSchema>;
 
@@ -102,6 +248,10 @@ export const analysisRecordingIdSchema = z.string().regex(/^[\w-]{8,64}$/);
 
 /** Max size of one uploaded audio piece. */
 export const ANALYSIS_AUDIO_PIECE_MAX_BYTES = 1024 * 1024;
+/** Where the job took the lesson's sound from. */
+export const LESSON_ANALYSIS_AUDIO_SOURCES = ['browser', 'recording'] as const;
+export type LessonAnalysisAudioSource = (typeof LESSON_ANALYSIS_AUDIO_SOURCES)[number];
+
 /** Whisper's file limit — at 24 kbps this is about 2 h 15 min of audio. */
 export const ANALYSIS_AUDIO_MAX_BYTES = 25 * 1024 * 1024;
 
@@ -122,6 +272,22 @@ export const finishAnalysisSchema = z.object({
 });
 export type FinishAnalysisDto = z.infer<typeof finishAnalysisSchema>;
 
+/**
+ * Body of `POST /sessions/:id/analysis/protocol` — build the protocol after
+ * the lesson from the call recording kept on the server.
+ */
+export const generateProtocolSchema = z.object({
+  locale: z.enum(LESSON_ANALYSIS_LOCALES).catch('ru'),
+});
+export type GenerateProtocolDto = z.infer<typeof generateProtocolSchema>;
+
+/** `GET /sessions/:id/analysis`. */
+export interface SessionAnalysisState {
+  analysis: LessonAnalysis | null;
+  /** A call recording of this session is on the server: «Сформировать протокол» works. */
+  recordingAvailable: boolean;
+}
+
 /** One analysis as the API returns it. */
 export interface LessonAnalysis {
   id: string;
@@ -134,6 +300,8 @@ export interface LessonAnalysis {
   title: string;
   locale: LessonAnalysisLocale;
   durationSec: number | null;
+  /** Browser audio copy or the server's call recording (null for old rows). */
+  audioSource: LessonAnalysisAudioSource | null;
   /** Timestamped transcript (`[mm:ss] text` per line); null until ready. */
   transcript: string | null;
   report: LessonAnalysisReport | null;
