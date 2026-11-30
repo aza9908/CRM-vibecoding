@@ -76,6 +76,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { WsRolesGuard } from '../auth/guards/ws-roles.guard';
 import { SessionsService } from '../sessions/sessions.service';
 import { ResponsesService } from '../responses/responses.service';
+import { SessionEventsService } from '../session-events/session-events.service';
 import {
   VIDEO_ROOM_MAX_PEERS,
   VideoRoomService,
@@ -202,7 +203,13 @@ export class SessionGateway
     private readonly sessions: SessionsService,
     private readonly responses: ResponsesService,
     private readonly video: VideoRoomService,
+    private readonly events: SessionEventsService,
   ) {}
+
+  /** «Протокол урока»: a technical problem opened / closed (persisted, see SessionEventsService). */
+  private logDiag(sessionId: string, peerId: string, kind: RtcDiagKind, open: boolean): void {
+    this.events.record(sessionId, open ? 'diag_open' : 'diag_resolve', peerId, { kind });
+  }
 
   /**
    * Authenticate BEFORE the socket is fully connected. Fixes the race where
@@ -372,6 +379,7 @@ export class SessionGateway
 
     // One video room per socket — re-joining replaces the previous entry.
     this.leaveVideo(socket, { silent: true });
+    const wasAway = !!this.awayPeers.get(sessionId)?.has(peerId);
     // Back after a dropped connection: take the reserved place again.
     this.clearAway(sessionId, peerId);
     this.cancelDiagAway(sessionId, peerId);
@@ -397,6 +405,9 @@ export class SessionGateway
       void this.io.in(added.replacedSocketId).socketsLeave(rtcRoom(sessionId));
     }
     await socket.join(rtcRoom(sessionId));
+    if (!returning && !wasAway) {
+      this.events.record(sessionId, 'call_join', identity.sub, { peer: peerId, role: who.role });
+    }
     socket.to(rtcRoom(sessionId)).emit(WS_EVENTS.rtcPeerJoined, peer);
     this.broadcastRoomState(sessionId);
     return {
@@ -443,6 +454,7 @@ export class SessionGateway
   }
 
   private endCall(sessionId: string): void {
+    if (this.video.state(sessionId).active) this.events.record(sessionId, 'call_end');
     this.clearAway(sessionId);
     this.clearDiag(sessionId);
     this.io?.to(rtcRoom(sessionId)).emit(WS_EVENTS.rtcCallEnded, { sessionId });
@@ -728,6 +740,12 @@ export class SessionGateway
           detail: cleanDetail(entry.detail),
         });
       }
+      for (const kind of prev?.issues.keys() ?? []) {
+        if (!issues.has(kind)) this.logDiag(sessionId, peerId, kind, false);
+      }
+      for (const kind of issues.keys()) {
+        if (!prev?.issues.has(kind)) this.logDiag(sessionId, peerId, kind, true);
+      }
       const same =
         (prev?.issues.size ?? 0) === issues.size &&
         [...issues].every(([k, v]) => {
@@ -746,6 +764,7 @@ export class SessionGateway
       const open = entry?.issues.get(kind);
       if (!entry || !open) return;
       entry.issues.delete(kind);
+      this.logDiag(sessionId, peerId, kind, false);
       if (entry.issues.size === 0) this.setDiagPeer(sessionId, peerId, entry.name, entry.issues);
       this.emitDiagUpdate(sessionId, peerId, entry.name, kind, open, true);
       return;
@@ -810,6 +829,7 @@ export class SessionGateway
     if (old && old.detail === detail) return; // nothing new for teachers
     const next = { since: old?.since ?? Date.now(), detail };
     entry.issues.set(kind, next);
+    if (!old) this.logDiag(sessionId, peerId, kind, true);
     this.emitDiagUpdate(sessionId, peerId, name, kind, next, false);
   }
 
@@ -874,6 +894,9 @@ export class SessionGateway
   private dropDiagPeer(sessionId: string, peerId: string): void {
     this.cancelDiagAway(sessionId, peerId);
     const byPeer = this.diagBySession.get(sessionId);
+    for (const kind of byPeer?.get(peerId)?.issues.keys() ?? []) {
+      this.logDiag(sessionId, peerId, kind, false);
+    }
     if (!byPeer?.delete(peerId)) return;
     if (byPeer.size === 0) this.diagBySession.delete(sessionId);
     this.broadcastDiagList(sessionId);
@@ -884,6 +907,9 @@ export class SessionGateway
       if (!key.startsWith(`${sessionId}:`)) continue;
       clearTimeout(timer);
       this.diagAwayTimers.delete(key);
+    }
+    for (const [peerId, entry] of this.diagBySession.get(sessionId) ?? []) {
+      for (const kind of entry.issues.keys()) this.logDiag(sessionId, peerId, kind, false);
     }
     if (this.diagBySession.delete(sessionId)) this.broadcastDiagList(sessionId);
   }
@@ -928,6 +954,7 @@ export class SessionGateway
     if (opts.away && this.video.state(peer.sessionId).active) {
       const sessionId = peer.sessionId;
       const peerId = peer.info.peerId;
+      const sub = socket.data.identity?.sub ?? null;
       this.clearAway(sessionId, peerId);
       const info: RtcPeer = {
         ...peer.info,
@@ -948,6 +975,7 @@ export class SessionGateway
         if (map.size === 0) this.awayPeers.delete(sessionId);
         if (this.video.peer(sessionId, peerId)) return;
         this.dropDiagPeer(sessionId, peerId);
+        this.events.record(sessionId, 'call_leave', sub, { peer: peerId });
         this.io?.to(rtcRoom(sessionId)).emit(WS_EVENTS.rtcPeerLeft, { peerId });
         this.broadcastRoomState(sessionId);
       }, PEER_AWAY_GRACE_MS);
@@ -961,6 +989,9 @@ export class SessionGateway
       return;
     }
     this.dropDiagPeer(peer.sessionId, peer.info.peerId);
+    this.events.record(peer.sessionId, 'call_leave', socket.data.identity?.sub ?? null, {
+      peer: peer.info.peerId,
+    });
     this.io
       ?.to(rtcRoom(peer.sessionId))
       .emit(WS_EVENTS.rtcPeerLeft, { peerId: peer.info.peerId });
@@ -1067,6 +1098,7 @@ export class SessionGateway
       if (entry.sub !== participantId) continue;
       this.clearAway(sessionId, peerId);
       this.dropDiagPeer(sessionId, peerId);
+      this.events.record(sessionId, 'call_leave', participantId, { peer: peerId, removed: true });
       this.io.to(rtcRoom(sessionId)).emit(WS_EVENTS.rtcPeerLeft, { peerId });
     }
     const sockets = await this.io.in(room(sessionId)).fetchSockets();
@@ -1102,6 +1134,7 @@ export class SessionGateway
     await socket.join(teachersRoom(sessionId));
 
     await this.sessions.setFocus(sessionId, blockId);
+    this.events.record(sessionId, 'focus', identity.sub, { blockId });
     this.io.to(room(sessionId)).emit(WS_EVENTS.focusChanged, { blockId });
     this.logger.debug(`focus set session=${sessionId} block=${blockId}`);
     return { ok: true };
@@ -1189,8 +1222,14 @@ export class SessionGateway
       : ((await this.sessions.getUserName(identity.sub)) ??
         (isStaffRole(identity.role) ? 'Преподаватель' : 'Участник'));
     const list = this.qaBySession.get(sessionId) ?? [];
+    const questionId = randomUUID();
+    this.events.record(sessionId, 'qa_ask', identity.sub, {
+      id: questionId,
+      text,
+      staff: !isParticipant(identity) && isStaffRole(identity.role),
+    });
     list.push({
-      id: randomUUID(),
+      id: questionId,
       sessionId,
       authorId: identity.sub,
       authorName,
@@ -1250,6 +1289,7 @@ export class SessionGateway
       for (const other of list) if (other.status === 'live') other.status = 'open';
     }
     q.status = status;
+    this.events.record(sessionId, 'qa_status', identity.sub, { id: q.id, status });
     this.broadcastQa(sessionId);
     if (status === 'live') {
       const sockets = await this.io.in(room(sessionId)).fetchSockets();
@@ -1368,6 +1408,7 @@ export class SessionGateway
 
   /** Also used by REST POST /sessions/:id/focus as a WS-independent path. */
   async broadcastFocus(sessionId: string, blockId: string): Promise<void> {
+    this.events.record(sessionId, 'focus', null, { blockId });
     this.io?.to(room(sessionId)).emit(WS_EVENTS.focusChanged, { blockId });
   }
 
@@ -1391,6 +1432,12 @@ export class SessionGateway
   broadcastSessionEnded(sessionId: string): void {
     this.io?.to(room(sessionId)).emit(WS_EVENTS.sessionEnded, { sessionId });
     this.chatBySession.delete(sessionId);
+    const qa = this.qaBySession.get(sessionId);
+    if (qa?.length) {
+      this.events.record(sessionId, 'qa_snapshot', null, {
+        questions: qa.map((q) => ({ id: q.id, authorId: q.authorId, text: q.text, votes: q.votes, status: q.status })),
+      });
+    }
     this.qaBySession.delete(sessionId);
     this.timerBySession.delete(sessionId);
     const pulse = this.pulseBySession.get(sessionId);

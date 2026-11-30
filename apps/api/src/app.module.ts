@@ -20,11 +20,13 @@ import { TasksModule } from './tasks/tasks.module';
 import { AnalysisModule } from './analysis/analysis.module';
 import { RatingModule } from './rating/rating.module';
 import { AiReportsModule } from './ai-reports/ai-reports.module';
+import { SessionEventsModule } from './session-events/session-events.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     DbModule,
+    SessionEventsModule,
     MailModule,
     AuthModule,
     LessonsModule,

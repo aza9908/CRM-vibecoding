@@ -21,6 +21,13 @@ export interface LlmStreamOptions {
   maxTokens?: number;
   /** Abort signal so the controller can enforce a stream timeout. */
   signal?: AbortSignal;
+  /**
+   * Cost hint: 'fast' for cheap high-volume calls (per-part notes, per-student
+   * feedback). Providers with a cheaper model use it; others ignore it.
+   * Calls whose system prompt carries a fast {@link LLM_TASK_MARKER} are
+   * treated as 'fast' automatically (see {@link FAST_LLM_TASKS}).
+   */
+  tier?: 'fast' | 'default';
 }
 
 /** Audio handed to {@link LlmProvider.transcribe}. */
@@ -40,6 +47,8 @@ export interface TranscriptSegment {
   start: number;
   end: number;
   text: string;
+  /** Speaker label from diarisation (e.g. `S1`), when the vendor provides it. */
+  speaker?: string;
 }
 
 export interface TranscribeResult {
@@ -63,7 +72,41 @@ export const LLM_TASK_MARKER = {
   curatorSteps: '[[task:curator-steps]]',
 } as const;
 
+/** Markers of calls that are fine on a provider's cheaper model. */
+export const FAST_LLM_TASKS: readonly string[] = [
+  LLM_TASK_MARKER.analysisNotes,
+  LLM_TASK_MARKER.answersFeedback,
+  LLM_TASK_MARKER.curatorSteps,
+];
+
+/**
+ * A vendor answered, but the answer cannot be used (refused, cut by the
+ * token limit, no speech-to-text configured…). `code` is the machine-readable
+ * reason the jobs store (`llm_refused`, `llm_truncated`, `stt_not_configured`).
+ */
+export class LlmOutputError extends Error {
+  constructor(
+    readonly code: string,
+    message?: string,
+  ) {
+    super(message ?? code);
+    this.name = 'LlmOutputError';
+  }
+}
+
+/** Speech-to-text vendor used by {@link LlmProvider.transcribe}. */
+export interface SpeechToText {
+  /** Short vendor name for logs / smoke checks (`elevenlabs`, `groq-whisper`). */
+  readonly name: string;
+  transcribe(input: TranscribeInput): Promise<TranscribeResult>;
+}
+
 export interface LlmProvider {
+  /** Short vendor name for logs / smoke checks (`claude`, `groq`, `mock`). */
+  readonly name?: string;
+  /** Name of the speech-to-text vendor behind {@link transcribe}. */
+  readonly transcriberName?: string;
+
   /**
    * Stream the assistant completion as a sequence of text deltas (tokens).
    * Implementations MUST be async generators so callers can `for await` and

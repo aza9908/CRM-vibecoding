@@ -1,11 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import OpenAI, { toFile } from 'openai';
+import OpenAI from 'openai';
+
+import { GroqWhisperTranscriber } from './groq-whisper.transcriber';
 
 import type {
   ChatMessage,
   LlmProvider,
   LlmStreamOptions,
+  SpeechToText,
   TranscribeInput,
   TranscribeResult,
 } from './llm-provider.interface';
@@ -19,12 +22,16 @@ import type {
  */
 @Injectable()
 export class GroqProvider implements LlmProvider {
+  readonly name = 'groq';
   private readonly logger = new Logger(GroqProvider.name);
   private readonly client: OpenAI;
   private readonly defaultModel: string;
-  private readonly transcribeModel: string;
+  private readonly transcriber: SpeechToText;
 
-  constructor(private readonly config: ConfigService) {
+  constructor(
+    private readonly config: ConfigService,
+    transcriber?: SpeechToText | null,
+  ) {
     // .trim(): a secret set via `echo "$key" | secrets:set` (rather than
     // `printf '%s'`) picks up a trailing newline that Secret Manager stores
     // verbatim — the key still "looks right" everywhere (length off by one
@@ -49,10 +56,15 @@ export class GroqProvider implements LlmProvider {
     // produces well-formed Russian JSON output for this app's block-
     // generation prompts.
     this.defaultModel =
-      this.config.get<string>('GROQ_MODEL') ?? 'openai/gpt-oss-120b';    // Whisper on Groq: the turbo model is ~8× cheaper than large-v3 and
+      this.config.get<string>('GROQ_MODEL') ?? 'openai/gpt-oss-120b';
+    // Whisper on Groq: the turbo model is ~8× cheaper than large-v3 and
     // handles Russian / Uzbek / Kazakh lessons well.
-    this.transcribeModel =
-      this.config.get<string>('GROQ_TRANSCRIBE_MODEL') ?? 'whisper-large-v3-turbo';
+    this.transcriber =
+      transcriber ??
+      new GroqWhisperTranscriber(
+        apiKey,
+        this.config.get<string>('GROQ_TRANSCRIBE_MODEL') ?? 'whisper-large-v3-turbo',
+      );
   }
 
   /** Stream completion tokens as they are generated. */
@@ -98,40 +110,15 @@ export class GroqProvider implements LlmProvider {
     return res.choices[0]?.message?.content ?? '';
   }
 
+  get transcriberName(): string {
+    return this.transcriber.name;
+  }
+
   /**
-   * Speech-to-text through Groq's OpenAI-compatible `/audio/transcriptions`
-   * (Whisper). `verbose_json` returns segment timestamps. The endpoint
-   * accepts files up to 25 MB.
+   * Speech-to-text: the configured transcriber (ElevenLabs when
+   * ELEVENLABS_API_KEY is set), otherwise Groq's own Whisper.
    */
   async transcribe(input: TranscribeInput): Promise<TranscribeResult> {
-    const file = await toFile(input.audio, input.fileName, { type: input.mimeType });
-    const res = (await this.client.audio.transcriptions.create(
-      {
-        file,
-        model: this.transcribeModel,
-        response_format: 'verbose_json',
-        temperature: 0,
-        ...(input.language ? { language: input.language } : {}),
-      },
-      { signal: input.signal, timeout: 10 * 60_000 },
-    )) as unknown as {
-      text?: string;
-      duration?: number;
-      language?: string;
-      segments?: { start?: number; end?: number; text?: string }[];
-    };
-    const segments = (res.segments ?? [])
-      .map((s) => ({
-        start: Number(s.start) || 0,
-        end: Number(s.end) || 0,
-        text: (s.text ?? '').trim(),
-      }))
-      .filter((s) => s.text.length > 0);
-    return {
-      text: (res.text ?? '').trim(),
-      segments,
-      durationSec: typeof res.duration === 'number' ? Math.round(res.duration) : null,
-      language: res.language ?? null,
-    };
+    return this.transcriber.transcribe(input);
   }
 }
