@@ -216,6 +216,47 @@ export class AnalysisService implements OnModuleInit {
         this.logger.log(`analysis: automatic protocol started for a recorded session`);
         return;
       }
+      // A protocol written in another language than REPORT_LOCALE (made from
+      // an English interface before the switch): redo it from the transcript
+      // it already has — no second transcription bill.
+      const wrong = await this.db
+        .select()
+        .from(lessonAnalyses)
+        .where(and(eq(lessonAnalyses.status, 'done'), gt(lessonAnalyses.createdAt, new Date(now - AUTO_MAX_AGE_MS))))
+        .orderBy(desc(lessonAnalyses.createdAt));
+      const latestPerSession = new Map<string, AnalysisRow>();
+      for (const r of await this.db
+        .select()
+        .from(lessonAnalyses)
+        .where(gt(lessonAnalyses.createdAt, new Date(now - AUTO_MAX_AGE_MS)))
+        .orderBy(desc(lessonAnalyses.createdAt))) {
+        if (!latestPerSession.has(r.sessionId)) latestPerSession.set(r.sessionId, r);
+      }
+      const redo = wrong.find(
+        (r) =>
+          r.locale !== REPORT_LOCALE &&
+          r.transcript &&
+          latestPerSession.get(r.sessionId)?.id === r.id,
+      );
+      if (redo) {
+        const [row] = await this.db
+          .insert(lessonAnalyses)
+          .values({
+            sessionId: redo.sessionId,
+            lessonId: redo.lessonId,
+            organizationId: redo.organizationId,
+            recordingId: `srv-${randomUUID()}`,
+            title: redo.title,
+            locale: REPORT_LOCALE,
+            durationSec: redo.durationSec,
+            transcript: redo.transcript,
+            audioSource: redo.audioSource,
+          })
+          .returning();
+        this.enqueue(row!.id);
+        this.logger.log('analysis: protocol redone in the report language from the existing transcript');
+        return;
+      }
       // No new recording to process: give one finished protocol its quality check.
       const recent = await this.db
         .select()
