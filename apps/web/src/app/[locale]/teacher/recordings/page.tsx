@@ -16,7 +16,7 @@ export default async function TeacherRecordingsPage({
       <main className="container max-w-4xl py-8">
         <h1 className="mb-1 text-2xl font-semibold tracking-tight">{t('recPageTitle')}</h1>
         <p className="mb-6 text-sm text-muted-foreground">{t('recPageHint')}</p>
-        <ServerRecordings className="block" />
+        <ServerRecordings className="block" withAi />
         <RecordingFinder className="mt-6 block" />
       </main>
     </AppShell>

@@ -63,7 +63,12 @@ function CellLabel({ children }: { children: React.ReactNode }) {
   return <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground md:hidden">{children}</p>;
 }
 
-function Row({ item }: { item: AiControlItem }) {
+/**
+ * The two agent cells of one recorded lesson — protocol (agent 1) and
+ * «Норма контроля» (agent 2) — with their buttons, progress bars and errors.
+ * Shared by the «ИИ-контроль» table and the recordings page.
+ */
+function useAgentCells(item: AiControlItem) {
   const t = useTranslations('analysis.quality.page');
   const ta = useTranslations('analysis');
   const locale = useLocale();
@@ -72,7 +77,6 @@ function Row({ item }: { item: AiControlItem }) {
   const a = item.analysis;
   const q = a?.report?.quality;
   const ready = hasProtocol(item);
-  const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const href = item.lessonId && a ? `/teacher/lessons/${item.lessonId}/reports/${item.sessionId}` : null;
   const err = protocol.error ?? quality.error;
   const failReason = a?.status === 'failed' && a.error && ta.has(`errors.${a.error}`) ? ta(`errors.${a.error}`) : null;
@@ -142,6 +146,61 @@ function Row({ item }: { item: AiControlItem }) {
     qualityCell = <span className="text-sm text-muted-foreground">{isRunning(item) ? t('waitProtocol') : '—'}</span>;
   }
 
+  const notes = (
+    <>
+      {err ? <p className="mt-2 text-xs text-red-600">{startError(err, t)}</p> : null}
+      {!err && failReason ? <p className="mt-2 text-xs text-muted-foreground">{failReason}</p> : null}
+    </>
+  );
+  return { protocolCell, qualityCell, notes, href: href && ready ? href : null };
+}
+
+/**
+ * Agent buttons + progress for one session, for the recordings page. Renders
+ * nothing while the recording is still being made (no row in the overview).
+ */
+export function AiAgentsPanel({ sessionId, className }: { sessionId: string; className?: string }) {
+  const { data } = useAiControl();
+  const item = data?.find((i) => i.sessionId === sessionId);
+  if (!item) return null;
+  return <AgentsPanelBody item={item} className={className} />;
+}
+
+function AgentsPanelBody({ item, className }: { item: AiControlItem; className?: string }) {
+  const t = useTranslations('analysis.quality.page');
+  const { protocolCell, qualityCell, notes, href } = useAgentCells(item);
+  return (
+    <div className={cn('rounded-lg border bg-muted/30 p-3', className)}>
+      <style>{`@keyframes ai-progress { 0% { left: -33%; } 100% { left: 100%; } }`}</style>
+      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
+        <div>
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t('colProtocol')}</p>
+          {protocolCell}
+        </div>
+        <div>
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t('colQuality')}</p>
+          {qualityCell}
+        </div>
+        {href ? (
+          <Button size="sm" variant="ghost" className="justify-self-start" asChild>
+            <Link href={href}>
+              {t('open')}
+              <ChevronRight className="ml-1 h-4 w-4" aria-hidden />
+            </Link>
+          </Button>
+        ) : null}
+      </div>
+      {notes}
+    </div>
+  );
+}
+
+function Row({ item }: { item: AiControlItem }) {
+  const t = useTranslations('analysis.quality.page');
+  const locale = useLocale();
+  const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const { protocolCell, qualityCell, notes, href } = useAgentCells(item);
+  const ready = !!href;
   return (
     <li className="px-4 py-3">
       <div className={cn('space-y-3 md:space-y-0', GRID)}>
@@ -178,8 +237,7 @@ function Row({ item }: { item: AiControlItem }) {
           </Button>
         ) : null}
       </div>
-      {err ? <p className="mt-2 text-xs text-red-600">{startError(err, t)}</p> : null}
-      {!err && failReason ? <p className="mt-2 text-xs text-muted-foreground">{failReason}</p> : null}
+      {notes}
     </li>
   );
 }

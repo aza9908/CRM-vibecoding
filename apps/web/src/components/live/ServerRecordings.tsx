@@ -16,6 +16,7 @@ import {
 import { useAuthStore } from '@/lib/store/auth-store';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { AiAgentsPanel } from '@/components/analysis/AiControlList';
 
 /**
  * Ask Google for a fresh upload permission of whoever clicks (any staff
@@ -72,7 +73,7 @@ const mb = (n: number) =>
  * whoever clicks — a colleague can send a recording of a host who dropped
  * out) and the link once the video is there. Staff only.
  */
-export function ServerRecordings({ className }: { className?: string }) {
+export function ServerRecordings({ className, withAi }: { className?: string; withAi?: boolean }) {
   const t = useTranslations('videoRoom');
   const role = useAuthStore((s) => s.user?.role);
   const staff = role === 'teacher' || role === 'methodist' || role === 'admin';
@@ -208,8 +209,10 @@ export function ServerRecordings({ className }: { className?: string }) {
           </ul>
         ) : null}
         <ul className="space-y-2">
-          {items.map((r) => {
+          {items.map((r, idx) => {
             const drive = r.target === 'drive';
+            // One AI panel per lesson: on its first recording part in the list.
+            const firstOfSession = items.findIndex((x) => x.sessionId === r.sessionId) === idx;
             // Pieces still arrive: nobody may send or delete it yet.
             const live = r.status === 'recording' && !r.stale;
             return (
@@ -297,7 +300,11 @@ export function ServerRecordings({ className }: { className?: string }) {
                 >
                   {t('srvHide')}
                 </button>
-              ) : r.status !== 'uploading' && !live ? (
+              ) : null}
+              {withAi && firstOfSession && !live ? (
+                <AiAgentsPanel sessionId={r.sessionId} className="basis-full" />
+              ) : null}
+              {r.status !== 'done' && r.status !== 'uploading' && !live ? (
                 <>
                   <Button size="sm" onClick={() => void send(r)} disabled={busy === r.id}>
                     <Upload className="mr-1 h-3.5 w-3.5" />
