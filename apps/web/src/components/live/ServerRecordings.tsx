@@ -209,10 +209,8 @@ export function ServerRecordings({ className, withAi }: { className?: string; wi
           </ul>
         ) : null}
         <ul className="space-y-2">
-          {items.map((r, idx) => {
+          {items.map((r) => {
             const drive = r.target === 'drive';
-            // One AI panel per lesson: on its first recording part in the list.
-            const firstOfSession = items.findIndex((x) => x.sessionId === r.sessionId) === idx;
             // Pieces still arrive: nobody may send or delete it yet.
             const live = r.status === 'recording' && !r.stale;
             return (
@@ -301,7 +299,7 @@ export function ServerRecordings({ className, withAi }: { className?: string; wi
                   {t('srvHide')}
                 </button>
               ) : null}
-              {withAi && firstOfSession && !live ? (
+              {withAi && !live ? (
                 <AiAgentsPanel sessionId={r.sessionId} className="basis-full" />
               ) : null}
               {r.status !== 'done' && r.status !== 'uploading' && !live ? (

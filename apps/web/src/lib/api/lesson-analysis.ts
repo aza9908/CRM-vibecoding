@@ -239,7 +239,7 @@ export function useAiControl() {
     queryKey: AI_CONTROL_KEY,
     queryFn: () => api.get<AiControlItem[]>('/analyses/overview'),
     refetchInterval: (query) =>
-      (query.state.data ?? []).some((i) => i.qualityRunning || isRunning(i.analysis)) ? 4_000 : 60_000,
+      (query.state.data ?? []).some((i) => i.qualityRunning || isRunning(i.analysis)) ? 4_000 : 20_000,
     staleTime: 2_000,
     retry: 1,
   });
