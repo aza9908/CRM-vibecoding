@@ -1370,7 +1370,8 @@ jobs:
             console.log(\"anthropic key: \" + (a ? \"set, \" + a.length + \" chars\" : \"EMPTY\") + \" · elevenlabs key: \" + (e ? \"set, \" + e.length + \" chars\" : \"EMPTY\"));
             const checks = [];
             if (a) checks.push(fetch(\"https://api.anthropic.com/v1/models\", { headers: { \"x-api-key\": a, \"anthropic-version\": \"2023-06-01\" } }).then((r) => console.log(\"anthropic /v1/models: HTTP \" + r.status)).catch((x) => console.log(\"anthropic unreachable: \" + x.message)));
-            if (e) checks.push(fetch(\"https://api.elevenlabs.io/v1/models\", { headers: { \"xi-api-key\": e } }).then((r) => console.log(\"elevenlabs /v1/models: HTTP \" + r.status)).catch((x) => console.log(\"elevenlabs unreachable: \" + x.message)));
+            if (e) checks.push(fetch(\"https://api.elevenlabs.io/v1/models\", { headers: { \"xi-api-key\": e } }).then(async (r) => { const j = await r.json().catch(() => ({})); const d = j.detail || {}; console.log(\"elevenlabs /v1/models: HTTP \" + r.status + (r.status === 200 ? \"\" : \" · \" + (d.status || \"?\") + \" · \" + String(d.message || \"\").replace(/sk_[A-Za-z0-9]+/g, \"<key>\").slice(0, 160))); }).catch((x) => console.log(\"elevenlabs unreachable: \" + x.message)));
+            if (e) checks.push(fetch(\"https://api.elevenlabs.io/v1/user/subscription\", { headers: { \"xi-api-key\": e } }).then(async (r) => { const j = await r.json().catch(() => ({})); const d = j.detail || {}; console.log(\"elevenlabs /v1/user/subscription: HTTP \" + r.status + (r.status === 200 ? \" · tier \" + j.tier + \" · credits left \" + ((j.character_limit || 0) - (j.character_count || 0)) : \" · \" + (d.status || \"?\"))); }).catch(() => {}));
             Promise.all(checks);
           '" || true
           # Is the server's Groq key valid, and which models does it see? (key never printed)
