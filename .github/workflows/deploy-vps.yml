@@ -224,6 +224,9 @@ jobs:
           echo "api log (24h): lines $(docker logs --since 24h lms-api-1 2>&1 | wc -l) · errors $(docker logs --since 24h lms-api-1 2>&1 | grep -ciE 'error|exception|unhandled' )"
           docker logs --since 24h lms-api-1 2>&1 | grep -iE 'error|exception|unhandled|ECONN|timeout' | sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/<email>/g; s/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22,}/<id>/g' | cut -c1-200 | sort | uniq -c | sort -rn | head -15
           echo "nginx (today): 502/504 on the API → $(grep -cE '" (502|504) ' /var/log/nginx/access.log 2>/dev/null || echo n/a)"
+          echo "AI analysis log (last 12):"
+          docker logs --since 6h lms-api-1 2>&1 | grep -iE "analysis|quality agent|protocol" | sed -E 's/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22,}/<id>/g' | cut -c1-220 | tail -12
+          docker exec lms-db-1 psql -U lms -d lms -At -c "select to_char(created_at,'DD.MM HH24:MI'), status, stage, round(progress), coalesce(error,''), left(title,40), coalesce(report->'quality'->>'verdict','-'), coalesce(report->'quality'->>'total','-') from lesson_analyses order by created_at desc limit 8" 2>&1 | sed 's/^/  /'
           echo "nginx errors (crit/alert/emerg, last 8, addresses removed):"
           grep -hE '\[(crit|alert|emerg)\]' /var/log/nginx/error.log 2>/dev/null | tail -8 | sed -E 's/client: [0-9a-f.:]+/client: <ip>/; s/request: "[A-Z]+ [^ ?"]*/request: "<path>/' | cut -c1-260
           echo "nginx body temp: $(nginx -V 2>&1 | grep -oE 'http-client-body-temp-path=[^ ]+' || echo default) · user $(grep -oE '^\s*user\s+[^;]+' /etc/nginx/nginx.conf | xargs)"
