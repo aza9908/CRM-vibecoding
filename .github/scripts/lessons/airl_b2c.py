@@ -197,5 +197,6 @@ os.makedirs(OUT, exist_ok=True)
 for fn, title, blocks, replaces in lessons:
     d = {"title": title, "category": CAT, "blocks": blocks}
     if replaces: d["replaces"] = replaces
+    if fn == "airl-b2c-4": d["kind"] = "demo_day"
     json.dump(d, open(os.path.join(OUT, fn + ".json"), "w"), ensure_ascii=False, indent=1)
     print(fn, len(blocks))

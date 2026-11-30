@@ -54,8 +54,16 @@ const api = async (p, init = {}) => {
   for (const title of spec.replaces || []) {
     for (const old of lessons.filter((l) => l.title === title && l.id !== lesson.id)) {
       try { await api(`/lessons/${old.id}`, { method: 'DELETE' }); console.log('replaced lesson removed: ' + title); }
-      catch (e) { console.log('kept (already run): ' + title + ' · ' + e.message.slice(-40)); }
+      catch (e) {
+        // Already run: keep its sessions and answers, just move it to the archive.
+        await api(`/lessons/${old.id}`, { method: 'PATCH', body: JSON.stringify({ archived: true }) });
+        console.log('archived (already run, answers kept): ' + title);
+      }
     }
+  }
+  if (spec.kind) {
+    await api(`/lessons/${lesson.id}`, { method: 'PATCH', body: JSON.stringify({ kind: spec.kind }) });
+    console.log('kind: ' + spec.kind);
   }
   const saved = await api(`/lessons/${lesson.id}/blocks`, { method: 'PUT', body: JSON.stringify({ blocks: spec.blocks }) });
   const blocks = Array.isArray(saved) ? saved : saved.blocks || [];
