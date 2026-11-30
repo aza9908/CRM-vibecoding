@@ -1177,7 +1177,19 @@
         "statAvg": "Average score",
         "lesson": "Lesson",
         "date": "Date",
-        "result": "Quality standard"
+        "result": "Quality standard",
+        "generate": "Build protocol",
+        "regenerate": "Build again",
+        "evaluate": "Score the trainer",
+        "reevaluate": "Score again",
+        "evaluating": "The AI controller is scoring the lesson…",
+        "protocolDone": "Protocol ready",
+        "noRecording": "No recording on the server",
+        "budget": "The AI spending limit is reached. Try tomorrow or raise the limit.",
+        "tooMany": "Too many runs. Try again in a few minutes.",
+        "error": "Could not start. Try again.",
+        "agent1": "Agent 1 · protocol",
+        "agent2": "Agent 2 · quality standard"
       }
     }
   },

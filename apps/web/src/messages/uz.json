@@ -1177,7 +1177,19 @@
         "statAvg": "O'rtacha baho",
         "lesson": "Dars",
         "date": "Sana",
-        "result": "Nazorat me'yori"
+        "result": "Nazorat me'yori",
+        "generate": "Bayonnoma tuzish",
+        "regenerate": "Qayta tuzish",
+        "evaluate": "Trenerni baholash",
+        "reevaluate": "Qayta baholash",
+        "evaluating": "SI-nazoratchi darsni baholamoqda…",
+        "protocolDone": "Bayonnoma tayyor",
+        "noRecording": "Serverda yozuv yo'q",
+        "budget": "SI xarajat limiti tugadi. Ertaga urinib ko'ring yoki limitni oshiring.",
+        "tooMany": "Juda ko'p ishga tushirish. Bir necha daqiqadan keyin urinib ko'ring.",
+        "error": "Ishga tushmadi. Qayta urinib ko'ring.",
+        "agent1": "1-agent · bayonnoma",
+        "agent2": "2-agent · nazorat me'yori"
       }
     }
   },

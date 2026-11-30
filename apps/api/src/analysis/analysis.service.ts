@@ -20,6 +20,7 @@ import {
   LESSON_QUALITY_PASS_TOTAL,
   lessonAnalysisReportSchema,
   lessonQualitySchema,
+  type AiControlItem,
   type LessonQuality,
   type FinishAnalysisDto,
   type LessonAnalysis,
@@ -222,10 +223,15 @@ export class AnalysisService implements OnModuleInit {
   }
 
   /** Runs the quality agent on a finished analysis that lacks «Норма контроля». */
-  private async addQuality(id: string): Promise<void> {
+  /** Sessions the quality agent is working on right now (for the progress bar). */
+  private readonly qualityRunning = new Set<string>();
+
+  private async addQuality(id: string, force = false, claimed = false): Promise<void> {
     const row = await this.db.query.lessonAnalyses.findFirst({ where: eq(lessonAnalyses.id, id) });
     const report = row?.report as LessonAnalysisReport | null;
-    if (!row || row.status !== 'done' || !report?.protocol || report.quality) return;
+    if (!row || row.status !== 'done' || !report?.protocol || (report.quality && !force)) return;
+    if (!claimed && this.qualityRunning.has(row.sessionId)) return;
+    this.qualityRunning.add(row.sessionId);
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 10 * 60_000);
     try {
@@ -241,7 +247,84 @@ export class AnalysisService implements OnModuleInit {
         .where(eq(lessonAnalyses.id, id));
     } finally {
       clearTimeout(timer);
+      this.qualityRunning.delete(row.sessionId);
     }
+  }
+
+  /**
+   * «Оценить тренера» by hand: runs (or re-runs) the quality agent on the
+   * session's finished protocol in the background. Org-scoped.
+   */
+  async runQuality(orgId: string, sessionId: string): Promise<{ started: boolean }> {
+    await this.sessions.assertSessionInOrg(sessionId, orgId);
+    const rows = await this.db
+      .select()
+      .from(lessonAnalyses)
+      .where(and(eq(lessonAnalyses.sessionId, sessionId), eq(lessonAnalyses.organizationId, orgId)))
+      .orderBy(desc(lessonAnalyses.createdAt));
+    const done = rows.find((r) => r.status === 'done' && (r.report as LessonAnalysisReport | null)?.protocol);
+    if (!done) throw new ConflictException('no_protocol');
+    if (this.qualityRunning.has(sessionId)) return { started: true };
+    if (this.llm.name !== 'mock' && aiBudget().remaining() <= 0) {
+      throw new HttpException('ai_budget_exceeded', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    // Marked before the background call so the very next poll shows progress.
+    this.qualityRunning.add(sessionId);
+    void this.addQuality(done.id, true, true)
+      .catch((err: unknown) =>
+        this.logger.warn(`quality agent: ${err instanceof Error ? err.message : String(err)}`),
+      )
+      .finally(() => this.qualityRunning.delete(sessionId));
+    return { started: true };
+  }
+
+  /**
+   * «ИИ-контроль»: every recorded lesson of the organisation — sessions with a
+   * server call recording and sessions with an analysis — newest first, with
+   * the latest analysis and the quality agent's state.
+   */
+  async overview(orgId: string): Promise<AiControlItem[]> {
+    const analyses = await this.db
+      .select()
+      .from(lessonAnalyses)
+      .where(eq(lessonAnalyses.organizationId, orgId))
+      .orderBy(desc(lessonAnalyses.createdAt))
+      .limit(300);
+    const latest = new Map<string, AnalysisRow>();
+    for (const a of analyses) if (!latest.has(a.sessionId)) latest.set(a.sessionId, a);
+    const recorded = new Map<string, number>();
+    for (const r of await this.recordings.finishedSessions(0)) {
+      if (r.orgId === orgId) recorded.set(r.sessionId, r.lastAt);
+    }
+    const ids = [...new Set([...latest.keys(), ...recorded.keys()])];
+    if (ids.length === 0) return [];
+    const sessions = await this.db
+      .select({ id: liveSessions.id, lessonId: liveSessions.lessonId, createdAt: liveSessions.createdAt })
+      .from(liveSessions)
+      .where(and(eq(liveSessions.organizationId, orgId), inArray(liveSessions.id, ids)));
+    const lessonIds = [...new Set(sessions.map((s) => s.lessonId).filter((x): x is string => !!x))];
+    const titles = new Map<string, string>();
+    if (lessonIds.length) {
+      for (const l of await this.db
+        .select({ id: lessons.id, title: lessons.title })
+        .from(lessons)
+        .where(inArray(lessons.id, lessonIds))) {
+        titles.set(l.id, l.title);
+      }
+    }
+    const items: AiControlItem[] = sessions.map((s) => {
+      const a = latest.get(s.id) ?? null;
+      return {
+        sessionId: s.id,
+        lessonId: s.lessonId ?? null,
+        title: (s.lessonId ? titles.get(s.lessonId) : null) ?? a?.title ?? '—',
+        date: (s.createdAt ?? new Date()).toISOString(),
+        hasRecording: recorded.has(s.id),
+        analysis: a ? this.toDto(a, false) : null,
+        qualityRunning: this.qualityRunning.has(s.id),
+      };
+    });
+    return items.sort((x, y) => y.date.localeCompare(x.date));
   }
 
   /**
@@ -538,6 +621,9 @@ export class AnalysisService implements OnModuleInit {
     }
     const files = await this.recordings.filesForSession(orgId, sessionId);
     if (files.length === 0) throw new NotFoundException('no_recording');
+    if (this.llm.name !== 'mock' && aiBudget().remaining() <= 0) {
+      throw new HttpException('ai_budget_exceeded', HttpStatus.TOO_MANY_REQUESTS);
+    }
     if (!this.extractor.isAvailable()) throw new ConflictException('ffmpeg_missing');
 
     const session = await this.db.query.liveSessions.findFirst({

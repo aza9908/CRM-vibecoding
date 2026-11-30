@@ -331,6 +331,24 @@ export interface SessionAnalysisState {
   recordingAvailable: boolean;
 }
 
+/**
+ * One recorded lesson on the «ИИ-контроль» page: the session, whether its call
+ * recording is still on the server, the latest analysis and whether the
+ * quality agent is working on it right now.
+ */
+export interface AiControlItem {
+  sessionId: string;
+  lessonId: string | null;
+  title: string;
+  /** When the lesson took place (session start), ISO. */
+  date: string;
+  /** The server copy of the call recording exists: «Сформировать протокол» works. */
+  hasRecording: boolean;
+  analysis: LessonAnalysis | null;
+  /** The quality agent («Норма контроля») is running for this session. */
+  qualityRunning: boolean;
+}
+
 /** One analysis as the API returns it. */
 export interface LessonAnalysis {
   id: string;

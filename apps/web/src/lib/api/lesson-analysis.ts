@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ANALYSIS_AUDIO_PIECE_MAX_BYTES,
   LESSON_ANALYSIS_LOCALES,
+  type AiControlItem,
   type LessonAnalysis,
   type LessonAnalysisLocale,
   type SessionAnalysisState,
@@ -224,5 +225,42 @@ export function useOrgAnalyses() {
     refetchInterval: (query) => ((query.state.data ?? []).some(isRunning) ? 10_000 : 60_000),
     staleTime: 5_000,
     retry: 1,
+  });
+}
+
+const AI_CONTROL_KEY = ['analyses', 'overview'] as const;
+
+/**
+ * «ИИ-контроль»: every recorded lesson with its protocol and «Норма контроля».
+ * Polls every 4 s while an agent is working, every minute otherwise.
+ */
+export function useAiControl() {
+  return useQuery({
+    queryKey: AI_CONTROL_KEY,
+    queryFn: () => api.get<AiControlItem[]>('/analyses/overview'),
+    refetchInterval: (query) =>
+      (query.state.data ?? []).some((i) => i.qualityRunning || isRunning(i.analysis)) ? 4_000 : 60_000,
+    staleTime: 2_000,
+    retry: 1,
+  });
+}
+
+/** «Сформировать протокол» from the «ИИ-контроль» list (agent 1). */
+export function useStartProtocol() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ sessionId, locale }: { sessionId: string; locale: string }) =>
+      api.post<LessonAnalysis>(`/sessions/${sessionId}/analysis/protocol`, { locale: toLocale(locale) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: AI_CONTROL_KEY }),
+  });
+}
+
+/** «Оценить тренера» — run (or re-run) the quality agent (agent 2). */
+export function useStartQuality() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (sessionId: string) =>
+      api.post<{ started: boolean }>(`/sessions/${sessionId}/analysis/quality`, {}),
+    onSettled: () => qc.invalidateQueries({ queryKey: AI_CONTROL_KEY }),
   });
 }

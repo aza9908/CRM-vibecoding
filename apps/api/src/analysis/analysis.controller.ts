@@ -101,6 +101,21 @@ export class AnalysisController {
     return this.analysis.generateFromRecording(user.orgId, user.sub, id, dto.locale);
   }
 
+  /** GET /analyses/overview — every recorded lesson with its protocol and «Норма контроля» state. */
+  @Get('analyses/overview')
+  overview(@CurrentUser() user: AuthUserPayload) {
+    return this.analysis.overview(user.orgId);
+  }
+
+  /** POST /sessions/:id/analysis/quality — run (or re-run) the quality agent on the protocol. */
+  @Post('sessions/:id/analysis/quality')
+  runQuality(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
+    return this.analysis.runQuality(user.orgId, id);
+  }
+
   /** GET /analyses — every AI protocol of the organisation, newest first (no transcripts). */
   @Get('analyses')
   listAll(@CurrentUser() user: AuthUserPayload) {
