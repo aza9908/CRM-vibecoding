@@ -91,6 +91,16 @@ interface AudioMeta {
   mimeType?: string;
 }
 
+/**
+ * Language of every protocol and report, whatever the trainer's interface
+ * language is (the owner wants them in Russian). ANALYSIS_REPORT_LOCALE
+ * overrides it (ru | uz | kk | en).
+ */
+const REPORT_LOCALE: LessonAnalysisLocale = (['ru', 'uz', 'kk', 'en'] as const).includes(
+  process.env.ANALYSIS_REPORT_LOCALE as LessonAnalysisLocale,
+)
+  ? (process.env.ANALYSIS_REPORT_LOCALE as LessonAnalysisLocale)
+  : 'ru';
 /** Category of the service lessons the deploy checks create (hidden in «ИИ-контроль»). */
 const SERVICE_CATEGORY = 'Служебное';
 /** Automatic protocol: a finished server recording quiet this long gets one. */
@@ -239,7 +249,7 @@ export class AnalysisService implements OnModuleInit {
     try {
       const quality = await this.assessQuality(
         report,
-        { locale: row.locale as LessonAnalysisLocale, lessonTitle: row.title, durationSec: row.durationSec },
+        { locale: REPORT_LOCALE, lessonTitle: row.title, durationSec: row.durationSec },
         abort.signal,
       );
       if (!quality) return;
@@ -546,7 +556,7 @@ export class AnalysisService implements OnModuleInit {
         organizationId: orgId,
         recordingId: dto.recordingId,
         title: dto.title,
-        locale: dto.locale,
+        locale: REPORT_LOCALE,
         durationSec: dto.durationSec ?? null,
         audioSource: 'browser',
       })
@@ -659,7 +669,7 @@ export class AnalysisService implements OnModuleInit {
         organizationId: orgId,
         recordingId: `srv-${randomUUID()}`,
         title: (lesson ?? latest?.title ?? 'Урок').slice(0, 200),
-        locale,
+        locale: REPORT_LOCALE,
         durationSec: reuse?.durationSec ?? null,
         transcript: reuse?.transcript ?? null,
         audioSource: 'recording',
@@ -925,7 +935,7 @@ export class AnalysisService implements OnModuleInit {
 
       // 4. The review + protocol, as validated JSON (one repair attempt).
       const messages = reportMessages({
-        locale: row.locale as LessonAnalysisLocale,
+        locale: REPORT_LOCALE,
         lessonTitle: digest?.lessonTitle ?? row.title,
         durationSec,
         context: '',
@@ -945,7 +955,7 @@ export class AnalysisService implements OnModuleInit {
       const quality = await this.assessQuality(
         final,
         {
-          locale: row.locale as LessonAnalysisLocale,
+          locale: REPORT_LOCALE,
           lessonTitle: digest?.lessonTitle ?? row.title,
           durationSec,
           signals: digest?.text,
