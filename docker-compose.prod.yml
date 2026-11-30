@@ -73,8 +73,9 @@ services:
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-}
       # Spending limit for all paid AI calls (USD); calls stop at the limit.
-      AI_DAILY_LIMIT_USD: ${AI_DAILY_LIMIT_USD:-10}
-      AI_MONTHLY_LIMIT_USD: ${AI_MONTHLY_LIMIT_USD:-100}
+      # Owner's balance is small: $1/day, $4/month until topped up.
+      AI_DAILY_LIMIT_USD: ${AI_DAILY_LIMIT_USD:-1}
+      AI_MONTHLY_LIMIT_USD: ${AI_MONTHLY_LIMIT_USD:-4}
       AI_STT_USD_PER_HOUR: ${AI_STT_USD_PER_HOUR:-0.5}
       WEB_ORIGIN: ${WEB_ORIGIN}
       API_PUBLIC_URL: ${API_PUBLIC_URL}
