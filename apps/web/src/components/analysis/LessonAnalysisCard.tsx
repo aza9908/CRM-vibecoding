@@ -1,11 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   AlertTriangle,
   Check,
   ChevronDown,
+  ClipboardList,
   Clock,
   Copy,
   Lightbulb,
@@ -18,7 +19,13 @@ import {
   Users,
 } from 'lucide-react';
 import type { LessonAnalysis, LessonAnalysisReport } from '@lms/shared';
-import { useLatestAnalysis, useLessonAnalyses } from '@/lib/api/lesson-analysis';
+import {
+  useGenerateProtocol,
+  useLessonAnalyses,
+  useSessionAnalysis,
+} from '@/lib/api/lesson-analysis';
+import { ApiError } from '@/lib/api/client';
+import { LessonProtocolView, protocolAsText } from '@/components/analysis/LessonProtocol';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
@@ -106,7 +113,7 @@ function SectionTitle({
 }
 
 /** Plain-text version of a report, for «Скопировать разбор». */
-function reportAsText(a: LessonAnalysis, r: LessonAnalysisReport, t: T): string {
+function reportAsText(a: LessonAnalysis, r: LessonAnalysisReport, t: T, tp: T): string {
   const out: string[] = [];
   out.push(`${t('title')} — ${a.title}`);
   out.push('');
@@ -135,6 +142,7 @@ function reportAsText(a: LessonAnalysis, r: LessonAnalysisReport, t: T): string 
     out.push('', `${t('timeline')}:`);
     for (const x of r.timeline) out.push(`${x.from}–${x.to}  ${x.topic}${x.note ? ` — ${x.note}` : ''}`);
   }
+  if (r.protocol) out.push('', '', protocolAsText(a, r.protocol, tp));
   return out.join('\n');
 }
 
@@ -142,11 +150,15 @@ function reportAsText(a: LessonAnalysis, r: LessonAnalysisReport, t: T): string 
 export function LessonAnalysisReportView({
   analysis,
   wide,
+  protocolAction,
 }: {
   analysis: LessonAnalysis;
   wide?: boolean;
+  /** «Сформировать протокол» for an analysis made before the protocol existed. */
+  protocolAction?: React.ReactNode;
 }) {
   const t = useTranslations('analysis');
+  const tp = useTranslations('analysis.protocol');
   const r = analysis.report;
   const [showTranscript, setShowTranscript] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
@@ -154,7 +166,7 @@ export function LessonAnalysisReportView({
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(reportAsText(analysis, r, t));
+      await navigator.clipboard.writeText(reportAsText(analysis, r, t, tp));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -165,6 +177,9 @@ export function LessonAnalysisReportView({
 
   return (
     <div className="space-y-5" data-analysis-report>
+      {/* «Протокол урока» — the trainer's take-away, printable. */}
+      {r.protocol ? <LessonProtocolView analysis={analysis} /> : protocolAction}
+
       {/* Score */}
       <div className="flex flex-wrap items-center gap-4">
         <ScoreRing score={r.score.overall} label={t('outOf10')} />
@@ -353,10 +368,18 @@ export function LessonAnalysisReportView({
 }
 
 /** Progress, failure or the finished review of one analysis. */
-function AnalysisBody({ analysis, wide }: { analysis: LessonAnalysis; wide?: boolean }) {
+function AnalysisBody({
+  analysis,
+  wide,
+  protocolAction,
+}: {
+  analysis: LessonAnalysis;
+  wide?: boolean;
+  protocolAction?: React.ReactNode;
+}) {
   const t = useTranslations('analysis');
   if (analysis.status === 'done' && analysis.report) {
-    return <LessonAnalysisReportView analysis={analysis} wide={wide} />;
+    return <LessonAnalysisReportView analysis={analysis} wide={wide} protocolAction={protocolAction} />;
   }
   if (analysis.status === 'failed') {
     const key = `errors.${analysis.error ?? 'generic'}`;
@@ -371,6 +394,7 @@ function AnalysisBody({ analysis, wide }: { analysis: LessonAnalysis; wide?: boo
           <p className="text-xs leading-relaxed text-muted-foreground">
             {t.has(key) ? t(key) : t('errors.generic')}
           </p>
+          {protocolAction ? <div className="mt-2">{protocolAction}</div> : null}
         </div>
       </div>
     );
@@ -410,9 +434,66 @@ function Header({ analysis }: { analysis: LessonAnalysis }) {
 }
 
 /**
+ * «Сформировать протокол» — build the protocol after the lesson from the
+ * call recording kept on the server. `compact`: just the button (inside a
+ * failed / old analysis); otherwise a small explanatory card.
+ */
+function GenerateProtocol({
+  sessionId,
+  compact,
+  retry,
+}: {
+  sessionId: string | undefined;
+  compact?: boolean;
+  retry?: boolean;
+}) {
+  const t = useTranslations('analysis.generate');
+  const locale = useLocale();
+  const generate = useGenerateProtocol(sessionId);
+  const status = generate.error instanceof ApiError ? generate.error.status : null;
+  const errorKey =
+    status === 429 ? 'errors.tooMany' : status === 404 ? 'errors.noRecording' : 'errors.generic';
+  const button = (
+    <Button
+      type="button"
+      size="sm"
+      variant={compact ? 'outline' : 'default'}
+      onClick={() => generate.mutate(locale)}
+      disabled={generate.isPending}
+      data-generate-protocol
+    >
+      {generate.isPending ? <Spinner className="h-4 w-4" /> : <ClipboardList />}
+      {retry ? t('retry') : t('button')}
+    </Button>
+  );
+  const error = generate.isError ? (
+    <p role="alert" className="text-xs text-destructive">
+      {t(errorKey)}
+    </p>
+  ) : null;
+  if (compact) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {button}
+        {error}
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <p className="text-xs leading-relaxed text-muted-foreground">{t('hint')}</p>
+      {button}
+      {error}
+    </div>
+  );
+}
+
+/**
  * «ИИ-разбор урока» of one live session: nothing until a recording has been
- * sent for analysis, then progress, then the review — strong sides, what to
- * improve, timeline, engagement, recommendations and the transcript.
+ * sent for analysis (or, when the server kept the call recording, the
+ * «Сформировать протокол» button), then progress, then the protocol and the
+ * review — strong sides, what to improve, timeline, engagement,
+ * recommendations and the transcript.
  */
 export function LessonAnalysisCard({
   sessionId,
@@ -424,18 +505,39 @@ export function LessonAnalysisCard({
   wide?: boolean;
   className?: string;
 }) {
-  const { data: analysis } = useLatestAnalysis(sessionId);
-  if (!analysis) return null;
+  const t = useTranslations('analysis');
+  const { data } = useSessionAnalysis(sessionId);
+  const analysis = data?.analysis ?? null;
+  const canGenerate = !!data?.recordingAvailable;
+  if (!analysis && !canGenerate) return null;
+  const card = cn(
+    'space-y-4 rounded-lg border border-primary/30 bg-card p-4 text-card-foreground shadow-sm',
+    className,
+  );
+  if (!analysis) {
+    return (
+      <section data-analysis-card className={card}>
+        <header className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <ClipboardList className="h-4 w-4" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-sm font-semibold">{t('protocol.title')}</h2>
+          </div>
+        </header>
+        <GenerateProtocol sessionId={sessionId} />
+      </section>
+    );
+  }
+  const protocolAction =
+    canGenerate &&
+    (analysis.status === 'failed' || (analysis.status === 'done' && !analysis.report?.protocol)) ? (
+      <GenerateProtocol sessionId={sessionId} compact retry={analysis.status === 'failed'} />
+    ) : undefined;
   return (
-    <section
-      data-analysis-card
-      className={cn(
-        'space-y-4 rounded-lg border border-primary/30 bg-card p-4 text-card-foreground shadow-sm',
-        className,
-      )}
-    >
+    <section data-analysis-card className={card}>
       <Header analysis={analysis} />
-      <AnalysisBody analysis={analysis} wide={wide} />
+      <AnalysisBody analysis={analysis} wide={wide} protocolAction={protocolAction} />
     </section>
   );
 }

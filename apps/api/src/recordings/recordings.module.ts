@@ -9,5 +9,7 @@ import { RecordingsService } from './recordings.service';
   imports: [AuthModule, SessionsModule],
   controllers: [RecordingsController, RecordingDownloadController],
   providers: [RecordingsService],
+  // The lesson-analysis job reads finished recordings of a session (audio fallback).
+  exports: [RecordingsService],
 })
 export class RecordingsModule {}

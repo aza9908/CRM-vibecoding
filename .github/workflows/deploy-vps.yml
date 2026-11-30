@@ -925,12 +925,21 @@ jobs:
           EXTRA_ORIGIN: ${{ inputs.extra_origin }}
           GOOGLE_CLIENT_ID: ${{ inputs.google_client_id }}
           GROQ_KEY: ${{ secrets.GROQ_API_KEY }}
+          ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ELEVENLABS_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
-          # Optional: a Groq API key kept as the repository secret GROQ_API_KEY
-          # is handed to the server through a root-only file (never an
-          # argument, never printed) and written into the env file below.
+          # Optional: AI keys kept as the repository secrets GROQ_API_KEY,
+          # ANTHROPIC_API_KEY and ELEVENLABS_API_KEY are handed to the server
+          # through root-only files (never an argument, never printed) and
+          # written into the env file below — each only when its secret is set.
           if [ -n "$GROQ_KEY" ]; then
             printf '%s' "$GROQ_KEY" | $SSH -p "${VPS_PORT:-22}" "$VPS_USER@$VPS_HOST" "umask 077; cat > /tmp/.lms-groq-key"
+          fi
+          if [ -n "$ANTHROPIC_KEY" ]; then
+            printf '%s' "$ANTHROPIC_KEY" | $SSH -p "${VPS_PORT:-22}" "$VPS_USER@$VPS_HOST" "umask 077; cat > /tmp/.lms-anthropic-key"
+          fi
+          if [ -n "$ELEVENLABS_KEY" ]; then
+            printf '%s' "$ELEVENLABS_KEY" | $SSH -p "${VPS_PORT:-22}" "$VPS_USER@$VPS_HOST" "umask 077; cat > /tmp/.lms-elevenlabs-key"
           fi
           [[ -z "$GOOGLE_CLIENT_ID" || "$GOOGLE_CLIENT_ID" =~ ^[0-9a-z.-]+\.apps\.googleusercontent\.com$ ]] || { echo "::error::google_client_id does not look like an OAuth client id"; exit 1; }
           $SSH -p "${VPS_PORT:-22}" "$VPS_USER@$VPS_HOST" \
@@ -999,6 +1008,23 @@ jobs:
           PY
           fi
           rm -f /tmp/.lms-groq-key
+          for pair in "ANTHROPIC_API_KEY:/tmp/.lms-anthropic-key" "ELEVENLABS_API_KEY:/tmp/.lms-elevenlabs-key"; do
+            var="${pair%%:*}"; keyfile="${pair#*:}"
+            if [ -s "$keyfile" ]; then
+              python3 - "$ENV_FILE" "$var" "$keyfile" <<'PY'
+          import sys, re
+          path, var, keyfile = sys.argv[1], sys.argv[2], sys.argv[3]
+          key = open(keyfile).read().strip()
+          text = open(path).read()
+          line = var + '=' + key
+          pattern = r'(?m)^' + re.escape(var) + r'=.*$'
+          text = re.sub(pattern, lambda m: line, text) if re.search(pattern, text) else text.rstrip('\n') + '\n' + line + '\n'
+          open(path, 'w').write(text)
+          print('== %s updated from the repository secret (%d chars)' % (var, len(key)))
+          PY
+            fi
+            rm -f "$keyfile"
+          done
           if [ -n "$GOOGLE_CLIENT_ID" ]; then
             if grep -q '^NEXT_PUBLIC_GOOGLE_CLIENT_ID=' "$ENV_FILE"; then
               sed -i "s#^NEXT_PUBLIC_GOOGLE_CLIENT_ID=.*#NEXT_PUBLIC_GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID#" "$ENV_FILE"
@@ -1308,8 +1334,20 @@ jobs:
           '")
           echo "::add-mask::$TOKEN"
           [ -n "$TOKEN" ] || { echo "::error::no token"; exit 1; }
-          # Which provider is live (mock = no GROQ_API_KEY on the server).
+          # Which provider / transcriber is live (the API logs one line at boot, no keys).
+          $SSH -p "${VPS_PORT:-22}" "$VPS_USER@$VPS_HOST" "docker logs lms-api-1 2>&1 | grep -E 'AI providers:' | tail -1 | sed 's/.*AI providers:/live AI providers:/'" || true
           $SSH -p "${VPS_PORT:-22}" "$VPS_USER@$VPS_HOST" "docker logs lms-api-1 2>&1 | grep -ciE 'Mock LLM provider is active' | sed 's/^/mock-provider log lines: /'" || true
+          # Claude / ElevenLabs keys: set? valid? (lengths and HTTP codes only — keys never printed)
+          $SSH -p "${VPS_PORT:-22}" "$VPS_USER@$VPS_HOST" "docker exec -i lms-api-1 sh -c 'command -v ffmpeg >/dev/null && echo \"ffmpeg: present\" || echo \"ffmpeg: MISSING\"'; docker exec -i lms-api-1 node -e '
+            const a = (process.env.ANTHROPIC_API_KEY || \"\").trim();
+            const e = (process.env.ELEVENLABS_API_KEY || \"\").trim();
+            console.log(\"LLM_PROVIDER env: \" + (process.env.LLM_PROVIDER || \"(auto)\") + \" · ANTHROPIC_MODEL: \" + (process.env.ANTHROPIC_MODEL || \"(default claude-opus-5-5)\"));
+            console.log(\"anthropic key: \" + (a ? \"set, \" + a.length + \" chars\" : \"EMPTY\") + \" · elevenlabs key: \" + (e ? \"set, \" + e.length + \" chars\" : \"EMPTY\"));
+            const checks = [];
+            if (a) checks.push(fetch(\"https://api.anthropic.com/v1/models\", { headers: { \"x-api-key\": a, \"anthropic-version\": \"2023-06-01\" } }).then((r) => console.log(\"anthropic /v1/models: HTTP \" + r.status)).catch((x) => console.log(\"anthropic unreachable: \" + x.message)));
+            if (e) checks.push(fetch(\"https://api.elevenlabs.io/v1/models\", { headers: { \"xi-api-key\": e } }).then((r) => console.log(\"elevenlabs /v1/models: HTTP \" + r.status)).catch((x) => console.log(\"elevenlabs unreachable: \" + x.message)));
+            Promise.all(checks);
+          '" || true
           # Is the server's Groq key valid, and which models does it see? (key never printed)
           $SSH -p "${VPS_PORT:-22}" "$VPS_USER@$VPS_HOST" "docker exec -i lms-api-1 node -e '
             const k = (process.env.GROQ_API_KEY || \"\").trim();

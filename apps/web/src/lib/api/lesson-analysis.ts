@@ -1,9 +1,12 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ANALYSIS_AUDIO_PIECE_MAX_BYTES,
+  LESSON_ANALYSIS_LOCALES,
   type LessonAnalysis,
+  type LessonAnalysisLocale,
+  type SessionAnalysisState,
 } from '@lms/shared';
 import { api, ApiError } from '@/lib/api/client';
 
@@ -157,21 +160,47 @@ export function createAnalysisAudioSink(opts: {
 const isRunning = (a: LessonAnalysis | null | undefined) =>
   !!a && (a.status === 'queued' || a.status === 'processing');
 
+const stateKey = (sessionId: string | undefined) => ['sessions', sessionId, 'analysis'] as const;
+
 /**
- * Latest analysis of a session (null when there is none). Polls every 5 s
- * while one is running, and slowly otherwise so a recording that has just
- * been stopped shows up by itself.
+ * Latest analysis of a session and whether a server call recording exists
+ * («Сформировать протокол»). Polls every 5 s while one is running, and
+ * slowly otherwise so a recording that has just been stopped shows up by
+ * itself.
  */
-export function useLatestAnalysis(sessionId: string | undefined) {
+export function useSessionAnalysis(sessionId: string | undefined) {
   return useQuery({
-    queryKey: ['sessions', sessionId, 'analysis'],
-    queryFn: async () =>
-      (await api.get<{ analysis: LessonAnalysis | null }>(`/sessions/${sessionId}/analysis`))
-        .analysis,
+    queryKey: stateKey(sessionId),
+    queryFn: () => api.get<SessionAnalysisState>(`/sessions/${sessionId}/analysis`),
     enabled: !!sessionId,
-    refetchInterval: (query) => (isRunning(query.state.data) ? 5_000 : 20_000),
+    refetchInterval: (query) => (isRunning(query.state.data?.analysis) ? 5_000 : 20_000),
     staleTime: 2_000,
     retry: 1,
+  });
+}
+
+/** Latest analysis of a session (null when there is none). */
+export function useLatestAnalysis(sessionId: string | undefined) {
+  const q = useSessionAnalysis(sessionId);
+  return { ...q, data: q.data?.analysis ?? null };
+}
+
+const toLocale = (locale: string): LessonAnalysisLocale =>
+  LESSON_ANALYSIS_LOCALES.find((l) => l === locale) ?? 'ru';
+
+/** POST /sessions/:id/analysis/protocol — build the protocol from the server recording. */
+export function useGenerateProtocol(sessionId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (locale: string) =>
+      api.post<LessonAnalysis>(`/sessions/${sessionId}/analysis/protocol`, {
+        locale: toLocale(locale),
+      }),
+    onSuccess: (analysis) =>
+      qc.setQueryData<SessionAnalysisState>(stateKey(sessionId), (prev) => ({
+        recordingAvailable: prev?.recordingAvailable ?? true,
+        analysis,
+      })),
   });
 }
 

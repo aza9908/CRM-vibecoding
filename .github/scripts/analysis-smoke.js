@@ -48,6 +48,9 @@ const json = (body) => ({ method: 'POST', headers: { 'content-type': 'applicatio
       console.log('  summary:', String(a.report?.summary ?? '').slice(0, 300));
       console.log('  score:', JSON.stringify(a.report?.score ?? null));
       console.log('  strengths:', (a.report?.strengths ?? []).length, '· weaknesses:', (a.report?.weaknesses ?? []).length, '· recommendations:', (a.report?.recommendations ?? []).length);
+      const p = a.report?.protocol;
+      console.log('  protocol:', p ? `agenda ${(p.agenda ?? []).length} · timeline ${(p.timeline ?? []).length} · change ${(p.change ?? []).length} · student message ${p.studentMessage ? 'yes' : 'no'} · next-lesson lines ${(p.nextLessonNote ?? []).length}` : 'MISSING');
+      console.log('  audio source:', a.audioSource ?? '?');
     }
   } catch (err) {
     failed = true;

@@ -1,6 +1,10 @@
 import { HttpException, Logger } from '@nestjs/common';
 import type { ZodType, ZodTypeDef } from 'zod';
-import type { ChatMessage, LlmProvider } from '../ai/providers/llm-provider.interface';
+import {
+  LlmOutputError,
+  type ChatMessage,
+  type LlmProvider,
+} from '../ai/providers/llm-provider.interface';
 
 /**
  * JSON calls to the bound {@link LlmProvider} with the same rules as the
@@ -128,12 +132,14 @@ export async function askJson<T>(o: AskJsonOptions<T>): Promise<T | null> {
 /** Machine-readable failure reason of a job, as the UI translates it. */
 export function failureReason(err: unknown, aborted: boolean): string {
   if (aborted) return 'timeout';
+  // Provider-level reasons (Claude refusal / truncated answer, no STT…).
+  if (err instanceof LlmOutputError) return err.code;
   const status = (err as { status?: number })?.status;
   return status === 401 || status === 403
     ? 'llm_unauthorized'
     : status === 429
       ? 'llm_rate_limited'
-      : status === 503
+      : status === 503 || status === 529
         ? 'llm_unavailable'
         : `llm_error${status ? `_${status}` : ''}`;
 }

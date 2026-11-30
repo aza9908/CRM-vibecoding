@@ -22,6 +22,8 @@ import {
  */
 @Injectable()
 export class MockLlmProvider implements LlmProvider {
+  readonly name = 'mock';
+  readonly transcriberName = 'mock';
   private readonly logger = new Logger(MockLlmProvider.name);
 
   constructor() {
@@ -48,10 +50,11 @@ export class MockLlmProvider implements LlmProvider {
     if (system.includes(LLM_TASK_MARKER.analysisNotes)) {
       return JSON.stringify(MOCK_NOTES);
     }
-    if (system.includes(LLM_TASK_MARKER.analysisReport)) {
-      return JSON.stringify(MOCK_REPORT);
-    }
     const user = messages.filter((m) => m.role === 'user').at(-1)?.content ?? '';
+    if (system.includes(LLM_TASK_MARKER.analysisReport)) {
+      const prompt = messages.filter((m) => m.role === 'user')[0]?.content ?? user;
+      return JSON.stringify({ ...MOCK_REPORT, protocol: mockProtocol(prompt) });
+    }
     if (system.includes(LLM_TASK_MARKER.answersQuestions)) return JSON.stringify(mockAnswersQuestions(user));
     if (system.includes(LLM_TASK_MARKER.answersFeedback)) return JSON.stringify(mockAnswersFeedback(user));
     if (system.includes(LLM_TASK_MARKER.answersSummary)) return JSON.stringify(mockAnswersSummary(user));
@@ -92,6 +95,9 @@ const MOCK_NOTES = {
   studentQuestions: [{ at: '00:52', text: 'Где хранить ключи?' }],
   pace: 'быстрый',
   offTopic: [],
+  agreements: [{ at: '01:10', note: 'Результат упражнения фиксируем коммитом.' }],
+  homework: [{ at: '01:10', note: 'Сделать первое упражнение и закоммитить результат.' }],
+  openQuestions: [],
 };
 
 const MOCK_REPORT = {
@@ -219,5 +225,59 @@ function mockCuratorReport(prompt: string, withSteps: boolean) {
     hrMessage:
       'Добрый день! Делимся промежуточными итогами программы обучения. Участники посещают занятия и выполняют задания рабочей тетради. Несколько человек пропустили последние уроки — мы свяжемся с ними и предложим записи. Предлагаем на следующей неделе короткую встречу, чтобы обсудить прогресс.',
     learnerSteps: withSteps ? mockSteps(prompt) : [],
+  };
+}
+
+/**
+ * «Протокол урока» built from what the prompt contains: the planned agenda
+ * (lesson blocks), the anonymous labels of the signals digest and its open
+ * Q&A questions — so the label → name mapping and validation are exercised.
+ */
+function mockProtocol(prompt: string) {
+  const agendaBlock = prompt.split('PLANNED AGENDA')[1]?.split(/\n\n/)[0] ?? '';
+  const planned = [...agendaBlock.matchAll(/^\s*\d+\.\s+(.+)$/gm)].map((m) => m[1]!.trim()).slice(0, 8);
+  const learners = labelsIn(prompt, 'Участник');
+  const openQa = [...prompt.matchAll(/^- \[open\] (.+?)(?: \(votes|$)/gm)].map((m) => m[1]!.trim());
+  return {
+    agenda: planned.map((title, i) => ({
+      title,
+      status: i < 2 ? 'covered' : i === 2 ? 'partly' : 'skipped',
+      ...(i < 2 ? { at: i === 0 ? '00:12' : '00:31' } : {}),
+    })),
+    timeline: [
+      { at: '00:00', topic: 'Вступление' },
+      { at: '00:31', topic: 'PRD: проверяемые критерии' },
+      { at: '00:52', topic: 'Вопрос про ключи и .env' },
+      { at: '01:10', topic: 'Первое упражнение' },
+    ],
+    decisions: ['Ключи храним только в .env, в git они не попадают.'],
+    homework: ['Сделать первое упражнение и зафиксировать результат коммитом.'],
+    openQuestions: [
+      ...openQa.slice(0, 3).map((question) => ({ question, source: 'qa' })),
+      { question: 'Как проверять критерии PRD на реальном проекте?', source: 'transcript', at: '00:52' },
+    ],
+    struggled: learners.slice(0, 2).map((learner) => ({
+      learner,
+      reason: 'Ответил меньше чем на половину заданий и отметил «не понятно» в пульсе.',
+    })),
+    silent: learners.slice(-1),
+    techIssues: [{ problem: 'Переподключения участников', minutesLost: 2, note: 'Пауза во время объяснения PRD.' }],
+    techMinutesLost: 2,
+    keep: [{ title: 'Пример плохого и хорошего критерия', evidence: '«Хороший критерий — запись занимает меньше минуты» (00:31).' }],
+    change: [
+      {
+        title: 'Больше вовлечения после шага «идея»',
+        action: 'Попросить двух участников озвучить свою идею и запустить «Пульс класса».',
+        evidence: 'За фрагмент прозвучал один вопрос участников (00:52).',
+        at: '00:52',
+      },
+    ],
+    studentMessage:
+      'Коллеги, спасибо за урок! Сегодня разобрали идею проекта, PRD с проверяемыми критериями и хранение ключей в .env. Домашнее задание: сделать первое упражнение и закоммитить результат до следующего занятия.',
+    nextLessonNote: [
+      'Начать с разбора домашнего задания (коммиты).',
+      'Ответить на открытые вопросы из Q&A.',
+      'Запускать «Пульс класса» после каждого шага.',
+    ],
   };
 }

@@ -12,6 +12,7 @@
     "drizzle:migrate": "drizzle-kit migrate",
     "lint": "eslint \"src/**/*.ts\"",
     "test": "jest --passWithNoTests",
+    "test:providers": "node --test test/ai-providers.test.cjs",
     "seed:workbook": "ts-node src/db/seed-workbook.ts"
   },
   "dependencies": {

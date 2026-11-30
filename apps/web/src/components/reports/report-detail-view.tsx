@@ -12,6 +12,7 @@ import type {
 import { Link } from '@/i18n/routing';
 import { useSessionReport, downloadReportExport } from '@/lib/api/hooks';
 import { AnswersAnalysisCard } from '@/components/ai-reports/AnswersAnalysisCard';
+import { LessonAnalysisCard } from '@/components/analysis/LessonAnalysisCard';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { Badge } from '@/components/ui/badge';
@@ -350,6 +351,9 @@ export function ReportDetailView({
           }
         />
       </div>
+
+      {/* «Протокол урока» + «ИИ-разбор урока» (or «Сформировать протокол» from the server recording). */}
+      <LessonAnalysisCard sessionId={sessionId} wide className="mb-6" />
 
       {/* «ИИ-анализ ответов» — start, progress, report (staff page). */}
       <AnswersAnalysisCard sessionId={sessionId} className="mb-6" />

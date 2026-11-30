@@ -15,6 +15,11 @@ RUN npm run build:backend \
 
 FROM node:22-slim
 ENV NODE_ENV=production
+# ffmpeg: «Протокол урока» extracts speech audio from server call recordings
+# (run at the lowest priority, one at a time — see audio-extractor.service.ts).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /repo/node_modules node_modules
 COPY --from=build /repo/packages/shared packages/shared

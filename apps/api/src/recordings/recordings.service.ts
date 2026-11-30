@@ -551,6 +551,32 @@ export class RecordingsService implements OnModuleInit {
     return { ...this.dto(m), fileKept: await this.hasFile(id) };
   }
 
+  /**
+   * «Протокол урока» audio fallback: the call recordings of a session that
+   * are kept on this server and finished (not being recorded into right
+   * now), in part order, with their file paths. Read-only — does not touch
+   * the upload flow. Scoped to the organisation.
+   */
+  async filesForSession(
+    orgId: string,
+    sessionId: string,
+  ): Promise<{ id: string; path: string; mimeType: string; part: number; bytes: number; createdAt: string }[]> {
+    const out: { id: string; path: string; mimeType: string; part: number; bytes: number; createdAt: string }[] = [];
+    for (const m of await this.all()) {
+      if (m.orgId !== orgId || m.sessionId !== sessionId) continue;
+      if (this.isLive(m) || m.bytes <= 0 || !(await this.hasFile(m.id))) continue;
+      out.push({
+        id: m.id,
+        path: this.dataPath(m.id),
+        mimeType: baseType(m),
+        part: m.part ?? 1,
+        bytes: m.bytes,
+        createdAt: m.createdAt,
+      });
+    }
+    return out.sort((a, b) => a.part - b.part || a.createdAt.localeCompare(b.createdAt));
+  }
+
   /** Recordings of this organisation that are not sent yet. */
   async pending(orgId: string): Promise<ServerRecording[]> {
     const list = (await this.all()).filter((m) => m.orgId === orgId && m.status !== 'done');

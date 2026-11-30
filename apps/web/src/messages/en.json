@@ -1046,9 +1046,15 @@
       "timeout": "The review took too long and was stopped.",
       "llm_unavailable": "The AI service is unavailable right now. Try again later.",
       "llm_rate_limited": "The AI service is overloaded with requests. Try again later.",
-      "llm_unauthorized": "The AI service is not configured: check GROQ_API_KEY on the server.",
+      "llm_unauthorized": "The AI service is not configured: check the AI key (ANTHROPIC_API_KEY or GROQ_API_KEY) on the server.",
       "bad_report": "The AI returned the review in a wrong format. Try recording the lesson again.",
-      "generic": "Something went wrong. Try recording the lesson again."
+      "generic": "Something went wrong. Try recording the lesson again.",
+      "no_recording": "The call recording was not found on the server (recordings are kept for 7 days).",
+      "llm_refused": "The AI declined to process this recording. Try generating the protocol again.",
+      "llm_truncated": "The AI answer was too long and got cut off. Please try again.",
+      "stt_not_configured": "Speech recognition is not configured: add ELEVENLABS_API_KEY or GROQ_API_KEY on the server.",
+      "ffmpeg_missing": "ffmpeg is not installed on the server — the sound cannot be extracted from the call recording.",
+      "ffmpeg_failed": "Could not extract the sound from the call recording."
     },
     "overall": "Overall score",
     "outOf10": "out of 10",
@@ -1076,7 +1082,65 @@
     "hideTranscript": "Hide the transcript",
     "copy": "Copy the review",
     "copied": "Copied",
-    "duration": "Recording length"
+    "duration": "Recording length",
+    "generate": {
+      "hint": "The call recording is kept on the server. The AI will transcribe it and write the lesson protocol: what was covered against the plan, decisions and homework, open questions, who struggled, technical losses, what to keep and change, and a ready message to the students.",
+      "button": "Generate protocol",
+      "retry": "Generate again",
+      "errors": {
+        "tooMany": "Too many requests. Please try again in a few minutes.",
+        "noRecording": "The call recording was not found on the server.",
+        "generic": "Could not start. Please try again."
+      }
+    },
+    "protocol": {
+      "title": "Lesson protocol",
+      "fromRecording": "from the call recording",
+      "copyAll": "Copy protocol",
+      "copied": "Copied",
+      "print": "Print",
+      "regenerate": "Generate again",
+      "agenda": "Plan and what was covered",
+      "status": {
+        "covered": "covered",
+        "partly": "partly",
+        "skipped": "not reached",
+        "extra": "not planned"
+      },
+      "timeline": "Lesson timeline",
+      "decisionsHomework": "Decisions and homework",
+      "decisions": "Decisions and agreements",
+      "homework": "Homework",
+      "noHomework": "No homework was announced in the lesson.",
+      "openQuestions": "Open questions",
+      "noOpenQuestions": "No questions were left unanswered.",
+      "source": {
+        "transcript": "speech",
+        "qa": "Q&A",
+        "chat": "chat"
+      },
+      "learners": "Who needs attention",
+      "struggled": "Struggled",
+      "silent": "Silent the whole lesson",
+      "techIssues": "Technical problems",
+      "techLost": "About {n} min of the lesson lost",
+      "minutes": "{n} min",
+      "keep": "Keep doing",
+      "change": "Change next time",
+      "evidence": "Evidence",
+      "studentMessage": "Message to the students",
+      "copyMessage": "Copy message",
+      "nextLesson": "For the next lesson",
+      "facts": {
+        "joined": "Joined",
+        "peak": "Peak in the call",
+        "leftEarly": "Left early",
+        "chat": "Chat: msgs / questions",
+        "qa": "Q&A: answered / total",
+        "tech": "Tech problems",
+        "tasks": "Task completion ({n})"
+      }
+    }
   },
   "sections": {
     "title": "Lesson blocks",

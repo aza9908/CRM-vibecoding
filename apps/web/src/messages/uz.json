@@ -1046,9 +1046,15 @@
       "timeout": "Tahlil juda uzoq davom etdi va to‘xtatildi.",
       "llm_unavailable": "SI-xizmat hozir mavjud emas. Keyinroq urinib ko‘ring.",
       "llm_rate_limited": "SI-xizmat so‘rovlar bilan band. Keyinroq urinib ko‘ring.",
-      "llm_unauthorized": "SI-xizmat sozlanmagan: serverdagi GROQ_API_KEY kalitini tekshiring.",
+      "llm_unauthorized": "Sun'iy intellekt xizmati sozlanmagan: serverdagi kalitni (ANTHROPIC_API_KEY yoki GROQ_API_KEY) tekshiring.",
       "bad_report": "SI tahlilni noto‘g‘ri formatda qaytardi. Darsni qayta yozib ko‘ring.",
-      "generic": "Nimadir xato ketdi. Darsni qayta yozib ko‘ring."
+      "generic": "Nimadir xato ketdi. Darsni qayta yozib ko‘ring.",
+      "no_recording": "Qo'ng'iroq yozuvi serverda topilmadi (yozuvlar 7 kun saqlanadi).",
+      "llm_refused": "Sun'iy intellekt bu yozuvni qayta ishlashdan bosh tortdi. Bayonnomani qayta yaratib ko'ring.",
+      "llm_truncated": "Sun'iy intellekt javobi juda uzun bo'lib, uzilib qoldi. Qayta urinib ko'ring.",
+      "stt_not_configured": "Nutqni aniqlash sozlanmagan: serverga ELEVENLABS_API_KEY yoki GROQ_API_KEY kalitini qo'shing.",
+      "ffmpeg_missing": "Serverda ffmpeg yo'q — qo'ng'iroq yozuvidan ovozni ajratib bo'lmaydi.",
+      "ffmpeg_failed": "Qo'ng'iroq yozuvidan ovozni ajratib bo'lmadi."
     },
     "overall": "Umumiy baho",
     "outOf10": "10 dan",
@@ -1076,7 +1082,65 @@
     "hideTranscript": "Matnni yashirish",
     "copy": "Tahlilni nusxalash",
     "copied": "Nusxalandi",
-    "duration": "Yozuv davomiyligi"
+    "duration": "Yozuv davomiyligi",
+    "generate": {
+      "hint": "Qo'ng'iroq yozuvi serverda saqlangan. Sun'iy intellekt uni matnga aylantirib, dars bayonnomasini tuzadi: reja bo'yicha nima o'tildi, qarorlar va uy vazifasi, javobsiz savollar, kimga qiyin bo'ldi, texnik yo'qotishlar, nimani qoldirish va nimani o'zgartirish kerak hamda o'quvchilarga tayyor xabar.",
+      "button": "Bayonnoma tuzish",
+      "retry": "Qayta tuzish",
+      "errors": {
+        "tooMany": "So'rovlar juda ko'p. Bir necha daqiqadan keyin urinib ko'ring.",
+        "noRecording": "Qo'ng'iroq yozuvi serverda topilmadi.",
+        "generic": "Ishga tushirib bo'lmadi. Qayta urinib ko'ring."
+      }
+    },
+    "protocol": {
+      "title": "Dars bayonnomasi",
+      "fromRecording": "qo'ng'iroq yozuvi bo'yicha",
+      "copyAll": "Bayonnomani nusxalash",
+      "copied": "Nusxalandi",
+      "print": "Chop etish",
+      "regenerate": "Qayta tuzish",
+      "agenda": "Reja va nima o'tildi",
+      "status": {
+        "covered": "o'tildi",
+        "partly": "qisman",
+        "skipped": "ulgurmadik",
+        "extra": "rejadan tashqari"
+      },
+      "timeline": "Dars borishi",
+      "decisionsHomework": "Qarorlar va uy vazifasi",
+      "decisions": "Qarorlar va kelishuvlar",
+      "homework": "Uy vazifasi",
+      "noHomework": "Darsda uy vazifasi aytilmadi.",
+      "openQuestions": "Javobsiz savollar",
+      "noOpenQuestions": "Javobsiz savollar qolmadi.",
+      "source": {
+        "transcript": "nutqdan",
+        "qa": "Q&A",
+        "chat": "chat"
+      },
+      "learners": "Kimga e'tibor kerak",
+      "struggled": "Qiynalganlar",
+      "silent": "Dars davomida jim turganlar",
+      "techIssues": "Texnik muammolar",
+      "techLost": "Darsning taxminan {n} daqiqasi yo'qotildi",
+      "minutes": "{n} daq",
+      "keep": "Nimani qoldirish kerak",
+      "change": "Keyingi safar nimani o'zgartirish kerak",
+      "evidence": "Asos",
+      "studentMessage": "O'quvchilarga xabar",
+      "copyMessage": "Xabarni nusxalash",
+      "nextLesson": "Keyingi darsga",
+      "facts": {
+        "joined": "Kirdi",
+        "peak": "Qo'ng'iroqda eng ko'p",
+        "leftEarly": "Erta chiqdi",
+        "chat": "Chat: xabar / savol",
+        "qa": "Q&A: javob / jami",
+        "tech": "Texnik muammolar",
+        "tasks": "Topshiriqlar bajarilishi ({n})"
+      }
+    }
   },
   "sections": {
     "title": "Dars bloklari",

@@ -15,9 +15,9 @@ export function formatStamp(seconds: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
 }
 
-/** One line per segment: `[mm:ss] text`. */
+/** One line per segment: `[mm:ss] text` (`[mm:ss] S1: text` with diarisation). */
 export function transcriptLines(segments: TranscriptSegment[]): string[] {
-  return segments.map((s) => `[${formatStamp(s.start)}] ${s.text}`);
+  return segments.map((s) => `[${formatStamp(s.start)}] ${s.speaker ? `${s.speaker}: ` : ''}${s.text}`);
 }
 
 /** A stretch of the lesson small enough for one "notes" call. */
@@ -49,7 +49,7 @@ export function splitIntoWindows(
     chars = 0;
   };
   for (const seg of segments) {
-    const line = `[${formatStamp(seg.start)}] ${seg.text}`;
+    const line = `[${formatStamp(seg.start)}] ${seg.speaker ? `${seg.speaker}: ` : ''}${seg.text}`;
     if (lines.length > 0 && (seg.end - from > maxSeconds || chars + line.length > maxChars)) {
       flush();
     }
@@ -73,7 +73,7 @@ const HONESTY_RULES = `Rules:
 - Use ONLY what is in the transcript and the lesson context. Never invent facts, names, numbers or quotes.
 - Every strength and weakness needs evidence: a short quote from the transcript or a concrete moment, with its timestamp when you can point to one.
 - Timestamps are copied from the transcript's [mm:ss] marks, never guessed.
-- The transcript is automatic speech recognition: it has no speaker labels and may contain recognition errors; the lesson is mostly in Russian, sometimes mixed with Uzbek or Kazakh. Infer who speaks from context (the teacher explains and asks, students ask short questions) and stay cautious when unsure.
+- The transcript is automatic speech recognition and may contain recognition errors. Speaker tags like "S1:" (when present) come from automatic diarisation — usually the speaker who talks most is the teacher; without tags infer who speaks from context; the lesson is mostly in Russian, sometimes mixed with Uzbek or Kazakh. Infer who speaks from context (the teacher explains and asks, students ask short questions) and stay cautious when unsure.
 - Be specific, kind and honest — like an experienced teaching coach, not a cheerleader and not a critic.
 - If the recording is too short or too quiet to judge something, say so plainly instead of guessing.`;
 
@@ -94,7 +94,10 @@ Answer with ONE JSON object and nothing else:
   "practice": [{ "at": "mm:ss", "note": string }],   // exercises, tasks, checks for understanding
   "pace": "slow" | "ok" | "fast",
   "offTopic": [{ "at": "mm:ss", "note": string }],   // filler, tangents, technical delays
-  "quotes": [{ "at": "mm:ss", "text": string }]      // at most 2 telling quotes, verbatim
+  "quotes": [{ "at": "mm:ss", "text": string }],     // at most 2 telling quotes, verbatim
+  "agreements": [{ "at": "mm:ss", "note": string }], // decisions / agreements with the group
+  "homework": [{ "at": "mm:ss", "note": string }],   // homework or tasks announced for after the lesson
+  "openQuestions": [{ "at": "mm:ss", "text": string }] // student questions that got no clear answer in this part
 }
 Keep every note under 25 words. Write the notes in Russian.`,
     },
@@ -117,7 +120,23 @@ const REPORT_SHAPE = `{
   "timeline": [{ "from": "mm:ss", "to": "mm:ss", "topic": string, "note": string }], // the lesson's parts in order, at most 12
   "engagement": { "teacherTalkShare": 0-100, "studentQuestions": integer, "pulse": string, "passive": string[] },
   "recommendations": string[],                        // at most 5, concrete and doable in the next lesson
-  "quotes": [{ "at": "mm:ss", "text": string }]       // at most 4, verbatim from the transcript
+  "quotes": [{ "at": "mm:ss", "text": string }],      // at most 4, verbatim from the transcript
+  "protocol": {                                       // «Протокол урока» for the trainer
+    "agenda": [{ "title": string, "status": "covered" | "partly" | "skipped" | "extra", "at": "mm:ss", "note": string }],
+        // one item per PLANNED AGENDA line (same order, title copied), status judged from the transcript; then "extra" topics that were not planned
+    "timeline": [{ "at": "mm:ss", "topic": string, "note": string }],   // the lesson's course with time codes, at most 15
+    "decisions": string[],                            // decisions / agreements with the group (empty if none)
+    "homework": string[],                             // homework announced (empty if none — never invent)
+    "openQuestions": [{ "question": string, "source": "transcript" | "qa" | "chat", "at": "mm:ss" }], // left without an answer
+    "struggled": [{ "learner": "Участник N", "reason": string }],      // from the per-student signals; reason cites the numbers
+    "silent": ["Участник N"],                         // never wrote, answered or spoke up
+    "techIssues": [{ "problem": string, "minutesLost": number, "note": string }], // from the technical signals + transcript
+    "techMinutesLost": number,                        // estimated minutes of the LESSON lost (not person-minutes)
+    "keep": [{ "title": string, "evidence": string }],                 // 2–5 things to keep doing
+    "change": [{ "title": string, "action": string, "evidence": string, "at": "mm:ss" }], // max 7, concrete, each with evidence
+    "studentMessage": string,                         // ready message to the students: 3–6 sentences recap + homework, friendly, no names
+    "nextLessonNote": [string, string, string]        // exactly 3 short lines for preparing the next lesson
+  }
 }`;
 
 /** Reduce step: the final report from notes (or the raw transcript when short). */
@@ -129,6 +148,10 @@ export function reportMessages(input: {
   /** Either the notes of every window or, for a short recording, the transcript itself. */
   material: string;
   materialKind: 'notes' | 'transcript';
+  /** Planned agenda (lesson sections / headings), in order. */
+  agenda?: string[];
+  /** Anonymised digest of the session's signals (attendance, chat, Q&A, pulse, tech, tasks). */
+  signals?: string;
 }): ChatMessage[] {
   const language = LANGUAGE_NAME[input.locale];
   return [
@@ -139,6 +162,8 @@ You are an experienced teaching coach reviewing a recorded live lesson for its t
 ${HONESTY_RULES}
 - "at" is optional: omit the field when you cannot point to a moment. "pulse" and "passive" come only from the lesson context (the «Пульс класса» checks); omit them when the context has none.
 - Scores: 5 is an average lesson, 8+ needs clear evidence, and a recording too short to judge gets cautious middle scores with the caveat stated in "summary".
+- "protocol": built from the transcript (or notes) AND the SESSION SIGNALS. Students are anonymised as «Участник N»: copy these labels EXACTLY, never invent names or labels, and use labels only in "struggled" / "silent" (and "passive"). "studentMessage" goes to the whole group: no labels, no names, no criticism of individuals. Omit a protocol field (or leave its list empty) when the material says nothing about it — never invent homework, decisions or problems. Time codes come from the transcript / notes or the [mm:ss] marks in the signals.
+- "change": at most 7 items, most important first; each "evidence" points to a moment, a quote or a number from the signals.
 - Write every text value in ${language}. Keep JSON keys exactly as given.
 Answer with ONE JSON object and nothing else, in exactly this shape:
 ${REPORT_SHAPE}`,
@@ -150,6 +175,12 @@ Recording length: ${input.durationSec != null ? formatStamp(input.durationSec) :
 
 LESSON CONTEXT (from the LMS):
 ${input.context || '(none)'}
+
+PLANNED AGENDA (lesson blocks, in order):
+${input.agenda?.length ? input.agenda.map((a, i) => `${i + 1}. ${a}`).join('\n') : '(not available)'}
+
+SESSION SIGNALS (collected by the LMS, students anonymised):
+${input.signals || '(none)'}
 
 ${input.materialKind === 'notes' ? 'NOTES ON EACH PART OF THE LESSON (made from the transcript)' : 'TRANSCRIPT'}:
 ${input.material}`,

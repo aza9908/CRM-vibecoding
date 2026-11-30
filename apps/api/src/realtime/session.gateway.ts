@@ -454,7 +454,8 @@ export class SessionGateway
   }
 
   private endCall(sessionId: string): void {
-    if (this.video.state(sessionId).active) this.events.record(sessionId, 'call_end');
+    const call = this.video.state(sessionId);
+    if (call.active || call.count > 0) this.events.record(sessionId, 'call_end');
     this.clearAway(sessionId);
     this.clearDiag(sessionId);
     this.io?.to(rtcRoom(sessionId)).emit(WS_EVENTS.rtcCallEnded, { sessionId });

@@ -2,45 +2,42 @@ import {
   BadRequestException,
   ConflictException,
   HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   Logger,
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import {
   ANALYSIS_AUDIO_MAX_BYTES,
   lessonAnalysisReportSchema,
   type FinishAnalysisDto,
   type LessonAnalysis,
+  type LessonAnalysisAudioSource,
   type LessonAnalysisLocale,
   type LessonAnalysisReport,
   type LessonAnalysisStage,
   type LessonAnalysisStatus,
+  type SessionAnalysisState,
 } from '@lms/shared';
 import { DRIZZLE, type Db } from '../db/db.module';
-import {
-  lessonAnalyses,
-  lessonBlocks,
-  lessons,
-  liveSessions,
-  participants,
-  pulseChecks,
-  responses,
-  sessionChatMessages,
-} from '../db/schema';
+import { lessonAnalyses, lessons, liveSessions } from '../db/schema';
 import {
   LLM_PROVIDER,
+  LlmOutputError,
   type ChatMessage,
   type LlmProvider,
   type TranscriptSegment,
 } from '../ai/providers/llm-provider.interface';
 import { SessionsService } from '../sessions/sessions.service';
 import { LessonsService } from '../lessons/lessons.service';
+import { RecordingsService } from '../recordings/recordings.service';
+import { SessionEventsService } from '../session-events/session-events.service';
 import {
   formatStamp,
   notesMessages,
@@ -49,13 +46,28 @@ import {
   splitIntoWindows,
   transcriptLines,
 } from './analysis.prompts';
+import { buildSessionDigest } from './analysis.signals';
+import { AudioExtractorService } from './audio-extractor.service';
 
 type AnalysisRow = typeof lessonAnalyses.$inferSelect;
 
-/** Where the audio of recordings in progress is collected. */
-const AUDIO_DIR = join(tmpdir(), 'lms-analysis');
+/**
+ * Where the audio of recordings in progress (and the chunks extracted from
+ * server recordings) is kept: on the recordings volume, so a redeploy in the
+ * middle of a lesson or a job does not lose it.
+ */
+const AUDIO_DIR =
+  process.env.ANALYSIS_AUDIO_DIR ??
+  join(process.env.RECORDINGS_DIR ?? join(process.cwd(), 'recordings-data'), 'analysis-audio');
+const JOBS_DIR = join(AUDIO_DIR, 'jobs');
 /** A whole job (transcription + all LLM calls) may take this long at most. */
-const JOB_TIMEOUT_MS = 30 * 60_000;
+const JOB_TIMEOUT_MS = 60 * 60_000;
+/** A job cut by restarts is resumed this many times at most. */
+const MAX_ATTEMPTS = 3;
+/** Open analysis jobs one organisation may have at a time («Сформировать протокол»). */
+const MAX_OPEN_JOBS_PER_ORG = 2;
+/** «Сформировать протокол»: requests per user per window. */
+const GENERATE_LIMIT = { max: 4, windowMs: 10 * 60_000 };
 /** Transcripts shorter than this go to the report call directly (no notes step). */
 const DIRECT_TRANSCRIPT_CHARS = 9_000;
 
@@ -67,6 +79,8 @@ interface AudioMeta {
   bytes: number;
   /** Pieces past Whisper's size limit are acknowledged but not stored. */
   truncated: boolean;
+  /** Set at `finish` (needed to resume the job after a restart). */
+  mimeType?: string;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -76,9 +90,17 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * job — transcription, lesson context, notes per part of the lesson, final
  * report — and stores the result.
  *
- * Audio pieces and the job queue live on this machine (temp files + memory):
+ * Audio pieces live on the recordings volume and the job queue in memory:
  * the API runs as a single instance. Jobs run one at a time; a job that was
- * running when the API restarted is marked failed at boot.
+ * queued or running when the API restarted is resumed at boot (at most
+ * MAX_ATTEMPTS times), reusing the transcript when it was already made.
+ *
+ * Sound source: the browser's audio copy; if there is none (or it was cut at
+ * the size limit) but the server kept the call recording, the audio is
+ * extracted from it with ffmpeg in ≤ 20-minute chunks. The final report adds
+ * the «Протокол урока», built from the transcript plus an anonymised digest
+ * of the session's signals (attendance, chat, Q&A, pulse, tech problems,
+ * task completion, focus timeline).
  */
 @Injectable()
 export class AnalysisService implements OnModuleInit {
@@ -93,19 +115,36 @@ export class AnalysisService implements OnModuleInit {
     @Inject(LLM_PROVIDER) private readonly llm: LlmProvider,
     private readonly sessions: SessionsService,
     private readonly lessonsService: LessonsService,
+    private readonly recordings: RecordingsService,
+    private readonly events: SessionEventsService,
+    private readonly extractor: AudioExtractorService,
   ) {}
 
   async onModuleInit(): Promise<void> {
-    await fs.mkdir(AUDIO_DIR, { recursive: true }).catch(() => undefined);
-    // Whatever was queued or running died with the previous process.
+    await fs.mkdir(JOBS_DIR, { recursive: true }).catch(() => undefined);
+    // Whatever was queued or running was cut by the restart: its audio is on
+    // the volume, so resume it — unless it has been cut too often already.
     try {
-      await this.db
-        .update(lessonAnalyses)
-        .set({ status: 'failed', error: 'interrupted', finishedAt: new Date() })
-        .where(inArray(lessonAnalyses.status, ['queued', 'processing']));
+      const unfinished = await this.db
+        .select({ id: lessonAnalyses.id, attempts: lessonAnalyses.attempts })
+        .from(lessonAnalyses)
+        .where(inArray(lessonAnalyses.status, ['queued', 'processing']))
+        .orderBy(lessonAnalyses.createdAt);
+      for (const row of unfinished) {
+        if (row.attempts >= MAX_ATTEMPTS) {
+          await this.fail(row.id, 'interrupted');
+          continue;
+        }
+        await this.db
+          .update(lessonAnalyses)
+          .set({ status: 'queued', stage: 'queued' })
+          .where(eq(lessonAnalyses.id, row.id));
+        this.logger.log(`analysis ${row.id}: resumed after a restart`);
+        this.enqueue(row.id);
+      }
     } catch (err) {
       // The table may not exist yet on a database that is being migrated.
-      this.logger.warn(`could not reset unfinished analyses: ${String(err)}`);
+      this.logger.warn(`could not resume unfinished analyses: ${String(err)}`);
     }
   }
 
@@ -206,6 +245,7 @@ export class AnalysisService implements OnModuleInit {
       title: row.title,
       locale: row.locale as LessonAnalysisLocale,
       durationSec: row.durationSec,
+      audioSource: (row.audioSource as LessonAnalysisAudioSource | null) ?? null,
       transcript: withTranscript ? row.transcript : null,
       report: (row.report as LessonAnalysisReport | null) ?? null,
       error: row.error,
@@ -236,6 +276,8 @@ export class AnalysisService implements OnModuleInit {
       await this.removeAudio(dto.recordingId);
       throw new BadRequestException('no_audio');
     }
+    meta.mimeType = dto.mimeType ?? 'audio/webm';
+    await fs.writeFile(this.metaPath(dto.recordingId), JSON.stringify(meta)).catch(() => undefined);
     const session = await this.db.query.liveSessions.findFirst({
       where: eq(liveSessions.id, sessionId),
       columns: { lessonId: true },
@@ -250,6 +292,7 @@ export class AnalysisService implements OnModuleInit {
         title: dto.title,
         locale: dto.locale,
         durationSec: dto.durationSec ?? null,
+        audioSource: 'browser',
       })
       .onConflictDoNothing()
       .returning();
@@ -261,12 +304,15 @@ export class AnalysisService implements OnModuleInit {
       if (!again || again.organizationId !== orgId) throw new NotFoundException('recording_not_found');
       return this.toDto(again);
     }
-    this.enqueue(row.id, dto.mimeType ?? 'audio/webm');
+    this.enqueue(row.id);
     return this.toDto(row);
   }
 
-  /** Latest analysis of a session, or null. Scoped to the caller's org. */
-  async latestForSession(orgId: string, sessionId: string): Promise<LessonAnalysis | null> {
+  /**
+   * Latest analysis of a session (or null) and whether a server recording of
+   * it exists («Сформировать протокол»). Scoped to the caller's org.
+   */
+  async latestForSession(orgId: string, sessionId: string): Promise<SessionAnalysisState> {
     await this.sessions.assertSessionInOrg(sessionId, orgId);
     const row = await this.db.query.lessonAnalyses.findFirst({
       where: and(
@@ -275,7 +321,92 @@ export class AnalysisService implements OnModuleInit {
       ),
       orderBy: desc(lessonAnalyses.createdAt),
     });
-    return row ? this.toDto(row) : null;
+    const files = await this.recordings.filesForSession(orgId, sessionId).catch(() => []);
+    return {
+      analysis: row ? this.toDto(row) : null,
+      recordingAvailable: files.length > 0 && this.extractor.isAvailable(),
+    };
+  }
+
+  private readonly generateTimes = new Map<string, number[]>();
+
+  /**
+   * «Сформировать протокол» after the lesson, from the call recording kept on
+   * the server. One job per session: a running job is returned as is, and so
+   * is a finished analysis that already has a protocol. Rate-limited per user
+   * and per organisation.
+   */
+  async generateFromRecording(
+    orgId: string,
+    userId: string,
+    sessionId: string,
+    locale: LessonAnalysisLocale,
+  ): Promise<LessonAnalysis> {
+    await this.sessions.assertSessionInOrg(sessionId, orgId);
+    const latest = await this.db.query.lessonAnalyses.findFirst({
+      where: and(eq(lessonAnalyses.sessionId, sessionId), eq(lessonAnalyses.organizationId, orgId)),
+      orderBy: desc(lessonAnalyses.createdAt),
+    });
+    if (latest && (latest.status === 'queued' || latest.status === 'processing')) {
+      return this.toDto(latest);
+    }
+    if (latest?.status === 'done' && (latest.report as LessonAnalysisReport | null)?.protocol) {
+      return this.toDto(latest);
+    }
+    const now = Date.now();
+    const recent = (this.generateTimes.get(userId) ?? []).filter((t) => now - t < GENERATE_LIMIT.windowMs);
+    if (recent.length >= GENERATE_LIMIT.max) {
+      throw new HttpException('too_many_requests', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    const open = await this.db
+      .select({ id: lessonAnalyses.id })
+      .from(lessonAnalyses)
+      .where(
+        and(
+          eq(lessonAnalyses.organizationId, orgId),
+          inArray(lessonAnalyses.status, ['queued', 'processing']),
+          gt(lessonAnalyses.createdAt, new Date(now - JOB_TIMEOUT_MS * MAX_ATTEMPTS)),
+        ),
+      );
+    if (open.length >= MAX_OPEN_JOBS_PER_ORG) {
+      throw new HttpException('too_many_jobs', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    const files = await this.recordings.filesForSession(orgId, sessionId);
+    if (files.length === 0) throw new NotFoundException('no_recording');
+    if (!this.extractor.isAvailable()) throw new ConflictException('ffmpeg_missing');
+
+    const session = await this.db.query.liveSessions.findFirst({
+      where: and(eq(liveSessions.id, sessionId), eq(liveSessions.organizationId, orgId)),
+      columns: { lessonId: true },
+    });
+    const lesson = session?.lessonId
+      ? ((
+          await this.db.query.lessons.findFirst({
+            where: eq(lessons.id, session.lessonId),
+            columns: { title: true },
+          })
+        )?.title ?? null)
+      : null;
+    // A retry after a failed job reuses its transcript (no second transcription bill).
+    const reuse = latest?.transcript ? latest : null;
+    recent.push(now);
+    this.generateTimes.set(userId, recent);
+    const [row] = await this.db
+      .insert(lessonAnalyses)
+      .values({
+        sessionId,
+        lessonId: session?.lessonId ?? null,
+        organizationId: orgId,
+        recordingId: `srv-${randomUUID()}`,
+        title: (lesson ?? latest?.title ?? 'Урок').slice(0, 200),
+        locale,
+        durationSec: reuse?.durationSec ?? null,
+        transcript: reuse?.transcript ?? null,
+        audioSource: 'recording',
+      })
+      .returning();
+    this.enqueue(row!.id);
+    return this.toDto(row!);
   }
 
   /** Every analysis of a lesson, newest first (without transcripts). */
@@ -294,10 +425,8 @@ export class AnalysisService implements OnModuleInit {
 
   // ── job queue ────────────────────────────────────────────────────────────
 
-  private readonly mimeById = new Map<string, string>();
-
-  private enqueue(id: string, mimeType: string): void {
-    this.mimeById.set(id, mimeType);
+  private enqueue(id: string): void {
+    if (this.queue.includes(id)) return;
     this.queue.push(id);
     void this.pump();
   }
@@ -310,7 +439,6 @@ export class AnalysisService implements OnModuleInit {
         await this.runJob(id).catch((err) =>
           this.logger.error(`analysis ${id} crashed: ${err instanceof Error ? err.stack : String(err)}`),
         );
-        this.mimeById.delete(id);
       }
     } finally {
       this.running = false;
@@ -337,21 +465,48 @@ export class AnalysisService implements OnModuleInit {
       .where(eq(lessonAnalyses.id, id));
   }
 
-  private async runJob(id: string): Promise<void> {
-    const row = await this.db.query.lessonAnalyses.findFirst({
-      where: eq(lessonAnalyses.id, id),
-    });
-    if (!row) return;
-    const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), JOB_TIMEOUT_MS);
-    try {
-      await this.setProgress(id, 5, 'transcribing', { status: 'processing' });
+  private jobDir(id: string): string {
+    return join(JOBS_DIR, id);
+  }
 
-      // 1. Speech → timed transcript.
+  /** `[mm:ss] text` lines back into segments (a resumed job reuses its transcript). */
+  private parseTranscript(transcript: string): TranscriptSegment[] {
+    const out: TranscriptSegment[] = [];
+    for (const line of transcript.split('\n')) {
+      const m = /^\[(?:(\d+):)?(\d+):(\d{2})\]\s*(?:(S\d+):\s*)?(.*)$/.exec(line.trim());
+      if (!m || !m[5]?.trim()) continue;
+      const start = Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+      out.push({ start, end: start, text: m[5].trim(), ...(m[4] ? { speaker: m[4] } : {}) });
+    }
+    for (let i = 0; i < out.length; i++) out[i]!.end = out[i + 1]?.start ?? out[i]!.start;
+    return out;
+  }
+
+  /**
+   * Speech → timed transcript. Browser audio copy first; the server's call
+   * recording (extracted with ffmpeg, in chunks) when the copy is missing or
+   * was cut at the size limit.
+   */
+  private async transcribeLesson(
+    row: AnalysisRow,
+    signal: AbortSignal,
+  ): Promise<
+    | { ok: true; segments: TranscriptSegment[]; durationSec: number | null; source: LessonAnalysisAudioSource; recordingStart: Date | null }
+    | { ok: false; error: string }
+  > {
+    const meta = row.audioSource === 'recording' ? null : await this.readMeta(row.recordingId);
+    const browser =
+      meta && meta.sessionId === row.sessionId && meta.orgId === row.organizationId && meta.bytes > 0
+        ? meta
+        : null;
+    const browserStart =
+      row.durationSec != null ? new Date(row.createdAt.getTime() - row.durationSec * 1000) : null;
+
+    const useBrowser = async () => {
       const audio = await fs.readFile(this.audioPath(row.recordingId)).catch(() => null);
-      if (!audio || audio.length === 0) return await this.fail(id, 'no_audio');
-      if (audio.length > ANALYSIS_AUDIO_MAX_BYTES) return await this.fail(id, 'audio_too_large');
-      const mimeType = this.mimeById.get(id) ?? 'audio/webm';
+      if (!audio || audio.length === 0) return null;
+      if (audio.length > ANALYSIS_AUDIO_MAX_BYTES) return { ok: false as const, error: 'audio_too_large' };
+      const mimeType = browser?.mimeType ?? 'audio/webm';
       const ext = /mp4|m4a|aac/.test(mimeType) ? 'm4a' : /ogg/.test(mimeType) ? 'ogg' : 'webm';
       const heard = await this.withRetry(
         () =>
@@ -359,21 +514,122 @@ export class AnalysisService implements OnModuleInit {
             audio,
             fileName: `lesson.${ext}`,
             mimeType: mimeType.split(';')[0] || 'audio/webm',
-            signal: abort.signal,
+            signal,
           }),
-        abort.signal,
+        signal,
       );
-      const segments = this.cleanSegments(heard.segments, heard.text);
+      return {
+        ok: true as const,
+        segments: this.cleanSegments(heard.segments, heard.text),
+        durationSec: heard.durationSec,
+        source: 'browser' as const,
+        recordingStart: browserStart,
+      };
+    };
+
+    if (browser && !browser.truncated) {
+      const res = await useBrowser();
+      if (res) return res;
+    }
+
+    const files = this.extractor.isAvailable()
+      ? await this.recordings.filesForSession(row.organizationId ?? '', row.sessionId).catch(() => [])
+      : [];
+    if (files.length > 0) {
+      const dir = join(this.jobDir(row.id), 'chunks');
+      const { chunks, durationSec } = await this.extractor.extract(files, dir, signal);
+      if (chunks.length > 0) {
+        const segments: TranscriptSegment[] = [];
+        for (let i = 0; i < chunks.length; i++) {
+          const c = chunks[i]!;
+          const audio = await fs.readFile(c.path);
+          const heard = await this.withRetry(
+            () => this.llm.transcribe({ audio, fileName: `lesson-${i}.ogg`, mimeType: 'audio/ogg', signal }),
+            signal,
+          );
+          for (const seg of this.cleanSegments(heard.segments, heard.text)) {
+            segments.push({ ...seg, start: seg.start + c.offset, end: seg.end + c.offset });
+          }
+          await this.setProgress(row.id, 5 + (33 * (i + 1)) / chunks.length, 'transcribing');
+        }
+        await this.db
+          .update(lessonAnalyses)
+          .set({ audioSource: 'recording' })
+          .where(eq(lessonAnalyses.id, row.id));
+        return {
+          ok: true,
+          segments,
+          durationSec,
+          source: 'recording',
+          recordingStart: files[0] ? new Date(files[0].createdAt) : null,
+        };
+      }
+    }
+
+    // A truncated browser copy is still better than nothing.
+    if (browser) {
+      const res = await useBrowser();
+      if (res) return res;
+    }
+    return { ok: false, error: row.audioSource === 'recording' ? 'no_recording' : 'no_audio' };
+  }
+
+  private async runJob(id: string): Promise<void> {
+    const row = await this.db.query.lessonAnalyses.findFirst({
+      where: eq(lessonAnalyses.id, id),
+    });
+    if (!row || row.status === 'done' || row.status === 'failed') return;
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), JOB_TIMEOUT_MS);
+    let finished = false;
+    try {
+      await this.setProgress(id, 5, 'transcribing', {
+        status: 'processing',
+        attempts: row.attempts + 1,
+      });
+
+      // 1. Speech → timed transcript (reused when a resumed job already has it).
+      let segments: TranscriptSegment[];
+      let durationSec: number;
+      let recordingStart: Date | null = null;
+      if (row.transcript) {
+        segments = this.parseTranscript(row.transcript);
+        durationSec = row.durationSec ?? Math.round(segments.at(-1)?.end ?? 0);
+        if (row.audioSource === 'recording') {
+          const files = await this.recordings.filesForSession(row.organizationId ?? '', row.sessionId).catch(() => []);
+          recordingStart = files[0] ? new Date(files[0].createdAt) : null;
+        } else if (row.durationSec != null) {
+          recordingStart = new Date(row.createdAt.getTime() - row.durationSec * 1000);
+        }
+      } else {
+        const heard = await this.transcribeLesson(row, abort.signal);
+        if (!heard.ok) {
+          finished = true;
+          return await this.fail(id, heard.error);
+        }
+        segments = heard.segments;
+        recordingStart = heard.recordingStart;
+        durationSec = heard.durationSec ?? row.durationSec ?? Math.round(segments.at(-1)?.end ?? 0);
+      }
       const transcript = transcriptLines(segments).join('\n');
       if (transcript.replace(/\[[\d:]+\]/g, '').trim().length < 20) {
+        finished = true;
         return await this.fail(id, 'no_speech');
       }
-      const durationSec =
-        heard.durationSec ?? row.durationSec ?? Math.round(segments.at(-1)?.end ?? 0);
       await this.setProgress(id, 40, 'context', { transcript, durationSec });
 
-      // 2. What the LMS knows about this lesson.
-      const context = await this.lessonContext(row.sessionId);
+      // 2. What the LMS knows about this session (anonymised signals digest).
+      const digest = await buildSessionDigest({
+        db: this.db,
+        orgId: row.organizationId ?? '',
+        sessionId: row.sessionId,
+        events: await this.events.list(row.organizationId ?? '', row.sessionId).catch(() => []),
+        recordingStart,
+      }).catch((err) => {
+        // Signals are a bonus — the transcript alone is enough for a review.
+        this.logger.warn(`session signals unavailable: ${String(err)}`);
+        return null;
+      });
       await this.setProgress(id, 45, 'notes');
 
       // 3. Notes per part of the lesson (skipped for a short recording).
@@ -388,7 +644,8 @@ export class AnalysisService implements OnModuleInit {
             () =>
               this.llm.complete(notesMessages(w, row.title), {
                 temperature: 0.1,
-                maxTokens: 900,
+                maxTokens: 1_200,
+                tier: 'fast',
                 signal: abort.signal,
               }),
             abort.signal,
@@ -406,17 +663,24 @@ export class AnalysisService implements OnModuleInit {
       }
       await this.setProgress(id, 88, 'report');
 
-      // 4. The review itself, as validated JSON (one repair attempt).
+      // 4. The review + protocol, as validated JSON (one repair attempt).
       const messages = reportMessages({
         locale: row.locale as LessonAnalysisLocale,
-        lessonTitle: context.lessonTitle ?? row.title,
+        lessonTitle: digest?.lessonTitle ?? row.title,
         durationSec,
-        context: context.text,
+        context: '',
         material,
         materialKind,
+        agenda: digest?.agenda,
+        signals: digest?.text,
       });
       const report = await this.askForReport(messages, abort.signal);
-      if (!report) return await this.fail(id, 'bad_report');
+      if (!report) {
+        finished = true;
+        return await this.fail(id, 'bad_report');
+      }
+      const final = this.withNames(report, digest?.labels ?? new Map());
+      if (digest) final.signals = digest.facts;
 
       await this.db
         .update(lessonAnalyses)
@@ -424,30 +688,80 @@ export class AnalysisService implements OnModuleInit {
           status: 'done',
           progress: 100,
           stage: 'done',
-          report,
+          report: final,
           error: null,
           finishedAt: new Date(),
         })
         .where(eq(lessonAnalyses.id, id));
+      finished = true;
     } catch (err) {
+      finished = true;
       const status = (err as { status?: number })?.status;
-      const reason = abort.signal.aborted
-        ? 'timeout'
-        : status === 401 || status === 403
-          ? 'llm_unauthorized'
-          : status === 413
-            ? 'audio_too_large'
-            : status === 429
-              ? 'llm_rate_limited'
-              : status === 503
-                ? 'llm_unavailable'
-                : `llm_error${status ? `_${status}` : ''}`;
+      const code = (err as { code?: unknown })?.code;
+      const reason =
+        err instanceof LlmOutputError
+          ? err.code
+          : typeof code === 'string' && /^ffmpeg_/.test(code)
+            ? code
+            : abort.signal.aborted
+              ? 'timeout'
+              : status === 401 || status === 403
+                ? 'llm_unauthorized'
+                : status === 413
+                  ? 'audio_too_large'
+                  : status === 429
+                    ? 'llm_rate_limited'
+                    : status === 503 || status === 529
+                      ? 'llm_unavailable'
+                      : `llm_error${status ? `_${status}` : ''}`;
       this.logger.error(`analysis ${id}: ${err instanceof Error ? err.message : String(err)}`);
       await this.fail(id, reason);
     } finally {
       clearTimeout(timer);
-      await this.removeAudio(row.recordingId);
+      // A job cut by a shutdown keeps its audio for the resume; a finished
+      // (or failed) one cleans up.
+      if (finished) {
+        await this.removeAudio(row.recordingId);
+        await fs.rm(this.jobDir(id), { recursive: true, force: true }).catch(() => undefined);
+      }
     }
+  }
+
+  /**
+   * The model only saw «Участник N»: show the trainer the names. Labels the
+   * model invented (not in the digest) are dropped.
+   */
+  private withNames(report: LessonAnalysisReport, labels: Map<string, string>): LessonAnalysisReport {
+    const resolve = (raw: string): string | null => {
+      const exact = labels.get(raw.trim());
+      if (exact) return exact;
+      const m = /(\d{1,4})/.exec(raw);
+      if (m && /участник|participant|ishtirokchi|қатысушы|student/i.test(raw)) {
+        return labels.get(`Участник ${Number(m[1])}`) ?? null;
+      }
+      return null;
+    };
+    const out: LessonAnalysisReport = { ...report };
+    if (out.protocol) {
+      const p = { ...out.protocol };
+      if (p.struggled) {
+        p.struggled = p.struggled
+          .map((x) => ({ ...x, learner: resolve(x.learner) ?? '' }))
+          .filter((x) => x.learner);
+      }
+      if (p.silent) {
+        p.silent = [...new Set(p.silent.map((x) => resolve(x)).filter((x): x is string => !!x))];
+      }
+      out.protocol = p;
+    }
+    if (out.engagement.passive) {
+      // Old prompts put names here; now labels — map what resolves, keep plain text otherwise.
+      out.engagement = {
+        ...out.engagement,
+        passive: out.engagement.passive.map((x) => resolve(x) ?? x).filter((x) => !/^участник \d+$/i.test(x)),
+      };
+    }
+    return out;
   }
 
   /** Retry rate limits and server errors, honouring `retry-after`. */
@@ -579,7 +893,111 @@ export class AnalysisService implements OnModuleInit {
       }
       r.engagement = e;
     }
+    if (r.protocol && typeof r.protocol === 'object') {
+      r.protocol = this.tidyProtocol(r.protocol as Record<string, unknown>, stamp, cut);
+    } else {
+      delete r.protocol;
+    }
+    delete r.signals; // facts come from the server, never from the model
     return r;
+  }
+
+  /** Same idea for «Протокол урока»: drop malformed items, cut lists and texts. */
+  private tidyProtocol(
+    p: Record<string, unknown>,
+    stamp: (v: unknown) => string | undefined,
+    cut: (v: unknown, n: number) => unknown,
+  ): Record<string, unknown> {
+    const objs = (v: unknown, max: number) =>
+      (Array.isArray(v) ? v : [])
+        .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+        .slice(0, max);
+    const strs = (v: unknown, max: number, n: number) =>
+      (Array.isArray(v) ? v : [])
+        .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+        .slice(0, max)
+        .map((x) => cut(x, n) as string);
+    const text = (v: unknown, n: number) =>
+      typeof v === 'string' && v.trim() ? (cut(v, n) as string) : undefined;
+    const withAt = (o: Record<string, unknown>, at: unknown) => {
+      const s = stamp(at);
+      if (s) o.at = s;
+      return o;
+    };
+    const num = (v: unknown) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? Math.min(600, Math.round(n * 10) / 10) : undefined;
+    };
+    const out: Record<string, unknown> = {};
+    const statuses = ['covered', 'partly', 'skipped', 'extra'];
+    out.agenda = objs(p.agenda, 30)
+      .filter((x) => typeof x.title === 'string' && x.title.trim())
+      .map((x) => {
+        const o: Record<string, unknown> = {
+          title: cut(x.title, 200),
+          status: statuses.includes(String(x.status)) ? x.status : 'partly',
+        };
+        const note = text(x.note, 300);
+        if (note) o.note = note;
+        return withAt(o, x.at);
+      });
+    out.timeline = objs(p.timeline, 30)
+      .filter((x) => stamp(x.at) && typeof x.topic === 'string' && x.topic.trim())
+      .map((x) => {
+        const o: Record<string, unknown> = { at: stamp(x.at), topic: cut(x.topic, 200) };
+        const note = text(x.note, 300);
+        if (note) o.note = note;
+        return o;
+      });
+    out.decisions = strs(p.decisions, 10, 300);
+    out.homework = strs(p.homework, 10, 300);
+    out.openQuestions = objs(p.openQuestions, 15)
+      .filter((x) => typeof x.question === 'string' && x.question.trim())
+      .map((x) => {
+        const o: Record<string, unknown> = { question: cut(x.question, 300) };
+        if (['transcript', 'qa', 'chat'].includes(String(x.source))) o.source = x.source;
+        return withAt(o, x.at);
+      });
+    out.struggled = objs(p.struggled, 20)
+      .filter((x) => typeof x.learner === 'string' && x.learner.trim() && typeof x.reason === 'string' && x.reason.trim())
+      .map((x) => ({ learner: cut(x.learner, 120), reason: cut(x.reason, 300) }));
+    out.silent = strs(p.silent, 50, 120);
+    out.techIssues = objs(p.techIssues, 10)
+      .filter((x) => typeof x.problem === 'string' && x.problem.trim())
+      .map((x) => {
+        const o: Record<string, unknown> = { problem: cut(x.problem, 200) };
+        const m = num(x.minutesLost);
+        if (m != null) o.minutesLost = m;
+        const note = text(x.note, 300);
+        if (note) o.note = note;
+        return o;
+      });
+    const total = num(p.techMinutesLost);
+    if (total != null) out.techMinutesLost = total;
+    out.keep = objs(p.keep, 7)
+      .filter((x) => typeof x.title === 'string' && x.title.trim())
+      .map((x) => {
+        const o: Record<string, unknown> = { title: cut(x.title, 200) };
+        const ev = text(x.evidence, 400);
+        if (ev) o.evidence = ev;
+        return o;
+      });
+    out.change = objs(p.change, 7)
+      .filter((x) => typeof x.title === 'string' && x.title.trim() && typeof x.action === 'string' && x.action.trim())
+      .map((x) =>
+        withAt(
+          {
+            title: cut(x.title, 200),
+            action: cut(x.action, 400),
+            evidence: text(x.evidence, 400) ?? '—',
+          },
+          x.at,
+        ),
+      );
+    const msg = text(p.studentMessage, 2000);
+    if (msg) out.studentMessage = msg;
+    out.nextLessonNote = strs(p.nextLessonNote, 3, 300);
+    return out;
   }
 
   private async askForReport(
@@ -589,7 +1007,7 @@ export class AnalysisService implements OnModuleInit {
     let current = messages;
     for (let attempt = 0; attempt < 2; attempt++) {
       const raw = await this.withRetry(
-        () => this.llm.complete(current, { temperature: 0.2, maxTokens: 3_500, signal }),
+        () => this.llm.complete(current, { temperature: 0.2, maxTokens: 7_000, signal }),
         signal,
       );
       const json = this.extractJson(raw);
@@ -605,120 +1023,5 @@ export class AnalysisService implements OnModuleInit {
       current = repairMessages(messages, raw, problem);
     }
     return null;
-  }
-
-  // ── lesson context ───────────────────────────────────────────────────────
-
-  /** A compact text digest of what the LMS recorded about the session. */
-  private async lessonContext(
-    sessionId: string,
-  ): Promise<{ lessonTitle: string | null; text: string }> {
-    const lines: string[] = [];
-    let lessonTitle: string | null = null;
-    try {
-      const session = await this.db.query.liveSessions.findFirst({
-        where: eq(liveSessions.id, sessionId),
-        columns: { lessonId: true },
-      });
-      const people = await this.db
-        .select({ id: participants.id })
-        .from(participants)
-        .where(and(eq(participants.sessionId, sessionId), isNull(participants.removedAt)));
-      lines.push(`Participants who joined the session: ${people.length}`);
-
-      if (session?.lessonId) {
-        const lesson = await this.db.query.lessons.findFirst({
-          where: eq(lessons.id, session.lessonId),
-          columns: { title: true },
-        });
-        lessonTitle = lesson?.title ?? null;
-        const blocks = await this.db
-          .select({
-            id: lessonBlocks.id,
-            type: lessonBlocks.type,
-            content: lessonBlocks.content,
-          })
-          .from(lessonBlocks)
-          .where(eq(lessonBlocks.lessonId, session.lessonId))
-          .orderBy(asc(lessonBlocks.orderIndex))
-          .limit(120);
-        // Completed answers per exercise, for this session's participants.
-        const done =
-          people.length > 0
-            ? await this.db
-                .select({
-                  blockId: responses.blockId,
-                  n: sql<number>`count(*)::int`,
-                })
-                .from(responses)
-                .where(
-                  and(
-                    inArray(
-                      responses.participantId,
-                      people.map((p) => p.id),
-                    ),
-                    eq(responses.isCompleted, true),
-                  ),
-                )
-                .groupBy(responses.blockId)
-            : [];
-        const doneBy = new Map(done.map((d) => [d.blockId, d.n]));
-        const outline = blocks
-          .map((b) => {
-            const head = (b.content ?? '')
-              .replace(/[#*_`>]/g, '')
-              .split('\n')
-              .map((l) => l.trim())
-              .find((l) => l.length > 0);
-            const isTask = b.type !== 'text' && b.type !== 'image';
-            if (!head && !isTask) return null;
-            const answered = isTask ? ` — answered by ${doneBy.get(b.id) ?? 0}/${people.length}` : '';
-            return `- [${b.type}] ${(head ?? '').slice(0, 90)}${answered}`;
-          })
-          .filter((l): l is string => !!l)
-          .slice(0, 60);
-        if (outline.length) lines.push('Workbook outline (blocks of the lesson):', ...outline);
-      }
-
-      const pulses = await this.db
-        .select()
-        .from(pulseChecks)
-        .where(eq(pulseChecks.sessionId, sessionId))
-        .orderBy(asc(pulseChecks.startedAt))
-        .limit(20);
-      if (pulses.length) {
-        lines.push('«Пульс класса» checks (teacher asked if everything is clear):');
-        for (const p of pulses) {
-          const silent = (p.pending as { name?: string }[])
-            .map((x) => x.name)
-            .filter(Boolean)
-            .slice(0, 15)
-            .join(', ');
-          lines.push(
-            `- "${p.question.slice(0, 100)}": understanding ${p.understanding}%, answered ${p.answered}/${p.eligible}${silent ? `, silent: ${silent}` : ''}`,
-          );
-        }
-      }
-
-      const chat = await this.db
-        .select({
-          role: sessionChatMessages.role,
-          text: sessionChatMessages.text,
-        })
-        .from(sessionChatMessages)
-        .where(eq(sessionChatMessages.sessionId, sessionId))
-        .orderBy(desc(sessionChatMessages.createdAt))
-        .limit(40);
-      if (chat.length) {
-        lines.push('Group chat during the lesson (latest messages):');
-        for (const m of chat.reverse()) {
-          lines.push(`- ${m.role === 'teacher' ? 'teacher' : 'student'}: ${m.text.slice(0, 160)}`);
-        }
-      }
-    } catch (err) {
-      // Context is a bonus — the transcript alone is enough for a review.
-      this.logger.warn(`lesson context unavailable: ${String(err)}`);
-    }
-    return { lessonTitle, text: lines.join('\n').slice(0, 6_000) };
   }
 }

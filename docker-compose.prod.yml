@@ -65,6 +65,13 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
       GROQ_API_KEY: ${GROQ_API_KEY}
+      # AI providers: LLM_PROVIDER = claude | groq | mock (unset → claude if
+      # ANTHROPIC_API_KEY, else groq if GROQ_API_KEY, else mock). Speech-to-text:
+      # ElevenLabs if ELEVENLABS_API_KEY, else Groq Whisper.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
       WEB_ORIGIN: ${WEB_ORIGIN}
       API_PUBLIC_URL: ${API_PUBLIC_URL}
       S3_ENDPOINT: ${S3_ENDPOINT}

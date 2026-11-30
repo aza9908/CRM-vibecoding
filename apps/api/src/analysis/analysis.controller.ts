@@ -14,9 +14,11 @@ import { memoryStorage } from 'multer';
 import {
   ANALYSIS_AUDIO_PIECE_MAX_BYTES,
   finishAnalysisSchema,
+  generateProtocolSchema,
   uploadAnalysisAudioSchema,
   type AuthUserPayload,
   type FinishAnalysisDto,
+  type GenerateProtocolDto,
   type UploadAnalysisAudioDto,
 } from '@lms/shared';
 import { ZodBody } from '../common/zod-body.decorator';
@@ -72,14 +74,31 @@ export class AnalysisController {
     return this.analysis.finish(user.orgId, id, dto);
   }
 
-  /** GET /sessions/:id/analysis — the session's latest analysis, or null. */
+  /**
+   * GET /sessions/:id/analysis — `{ analysis, recordingAvailable }`: the
+   * session's latest analysis (or null) and whether a server call recording
+   * exists for «Сформировать протокол».
+   */
   @Get('sessions/:id/analysis')
-  async latest(
+  latest(
     @CurrentUser() user: AuthUserPayload,
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
-    // `{ analysis: null }` rather than a bare null keeps the body valid JSON.
-    return { analysis: await this.analysis.latestForSession(user.orgId, id) };
+    return this.analysis.latestForSession(user.orgId, id);
+  }
+
+  /**
+   * POST /sessions/:id/analysis/protocol — «Сформировать протокол» after the
+   * lesson from the server's call recording. One job per session (a running
+   * one is returned), rate-limited, org-scoped.
+   */
+  @Post('sessions/:id/analysis/protocol')
+  generateProtocol(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @ZodBody(generateProtocolSchema) dto: GenerateProtocolDto,
+  ) {
+    return this.analysis.generateFromRecording(user.orgId, user.sub, id, dto.locale);
   }
 
   /** GET /lessons/:id/analyses — every analysis of a lesson, newest first. */
