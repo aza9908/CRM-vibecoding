@@ -29,7 +29,7 @@ const json = (body) => ({ method: 'POST', headers: { 'content-type': 'applicatio
     form.append('file', new Blob([audio], { type: 'audio/webm' }), 'piece.webm');
     const up = await api(`/sessions/${session.id}/analysis/audio`, { method: 'POST', body: form });
     console.log('✓ audio accepted:', JSON.stringify(up));
-    await api(`/sessions/${session.id}/analysis/finish`, json({ recordingId, title: 'Проверка ИИ-разбора', locale: 'ru', durationSec: 40 }));
+    await api(`/sessions/${session.id}/analysis/finish`, json({ recordingId, title: 'Проверка ИИ-разбора', locale: 'ru', durationSec: 46 }));
     console.log('✓ analysis queued');
     let a = null, seen = new Set();
     for (let i = 0; i < 100; i++) {
