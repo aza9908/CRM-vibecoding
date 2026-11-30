@@ -49,6 +49,14 @@ const api = async (p, init = {}) => {
     lesson = await api('/lessons', { method: 'POST', body: JSON.stringify({ title: spec.title, category: spec.category }) });
     console.log('lesson created');
   }
+  // `replaces`: titles of earlier lessons this spec supersedes. They are
+  // deleted only when never run — the API refuses a lesson with sessions.
+  for (const title of spec.replaces || []) {
+    for (const old of lessons.filter((l) => l.title === title && l.id !== lesson.id)) {
+      try { await api(`/lessons/${old.id}`, { method: 'DELETE' }); console.log('replaced lesson removed: ' + title); }
+      catch (e) { console.log('kept (already run): ' + title + ' · ' + e.message.slice(-40)); }
+    }
+  }
   const saved = await api(`/lessons/${lesson.id}/blocks`, { method: 'PUT', body: JSON.stringify({ blocks: spec.blocks }) });
   const blocks = Array.isArray(saved) ? saved : saved.blocks || [];
   const sections = blocks.filter((b) => b.blockRole === 'section').length;
