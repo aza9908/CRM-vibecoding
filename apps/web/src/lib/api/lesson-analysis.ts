@@ -215,3 +215,14 @@ export function useLessonAnalyses(lessonId: string | undefined) {
     retry: 1,
   });
 }
+
+/** Every AI protocol of the organisation, newest first — «ИИ-контроль». */
+export function useOrgAnalyses() {
+  return useQuery({
+    queryKey: ['analyses'],
+    queryFn: () => api.get<LessonAnalysis[]>('/analyses'),
+    refetchInterval: (query) => ((query.state.data ?? []).some(isRunning) ? 10_000 : 60_000),
+    staleTime: 5_000,
+    retry: 1,
+  });
+}

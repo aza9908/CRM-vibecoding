@@ -1140,6 +1140,44 @@
         "tech": "Texnik muammolar",
         "tasks": "Topshiriqlar bajarilishi ({n})"
       }
+    },
+    "quality": {
+      "title": "Nazorat me'yori",
+      "pass": "Nazorat me'yoridan o'tdi",
+      "fail": "Nazorat me'yoridan o'tmadi",
+      "pending": "SI-nazoratchi darsni tekshirmoqda…",
+      "total": "100 dan",
+      "rule": "Me'yor: 100 dan 70 va undan yuqori, hech bir mezon 10 dan 4 dan past emas",
+      "forTrainer": "Trenerga",
+      "mustFix": "Keyingi darsgacha tuzatish",
+      "criteria": {
+        "structure": "Tuzilma va reja",
+        "clarity": "Tushuntirish aniqligi",
+        "practice": "Darsdagi amaliyot",
+        "engagement": "Faollik",
+        "pace": "Sur'at va vaqt",
+        "problems": "Muammolarni hal qilish",
+        "closure": "Yakun va uy vazifasi"
+      },
+      "page": {
+        "nav": "SI-nazorat",
+        "tour": "Dars bayonnomalari va trener baholari: SI har bir yozilgan darsni o'zi tahlil qiladi.",
+        "title": "Darslarni SI-nazorat",
+        "hint": "Serverga yozilgan har bir darsdan keyin ikki SI-agent o'zi ishlaydi: birinchisi dars bayonnomasini yozadi, ikkinchisi darsni nazorat me'yori bo'yicha tekshirib, trenerga baho qo'yadi.",
+        "empty": "Hozircha bayonnomalar yo'q. Ular yozilgan darsdan taxminan 15–30 daqiqa keyin o'zi paydo bo'ladi.",
+        "open": "Bayonnomani ochish",
+        "inProgress": "Bayonnoma tayyorlanmoqda",
+        "failed": "Muvaffaqiyatsiz",
+        "noQuality": "Baho navbatda",
+        "passed": "O'tdi",
+        "notPassed": "O'tmadi",
+        "statPassed": "Me'yordan o'tdi",
+        "statFailed": "O'tmadi",
+        "statAvg": "O'rtacha baho",
+        "lesson": "Dars",
+        "date": "Sana",
+        "result": "Nazorat me'yori"
+      }
     }
   },
   "sections": {

@@ -156,6 +156,47 @@ export const lessonSignalsSchema = z.object({
 });
 export type LessonSignals = z.infer<typeof lessonSignalsSchema>;
 
+/**
+ * «Норма контроля» — the second AI agent grades the trainer against these
+ * criteria (0–10 each). The pass/fail verdict is computed on the server from
+ * the scores, never taken from the model.
+ */
+export const LESSON_QUALITY_CRITERIA = [
+  'structure',
+  'clarity',
+  'practice',
+  'engagement',
+  'pace',
+  'problems',
+  'closure',
+] as const;
+export type LessonQualityCriterion = (typeof LESSON_QUALITY_CRITERIA)[number];
+/** Pass: total ≥ 70 of 100 and no criterion below 4 of 10. */
+export const LESSON_QUALITY_PASS_TOTAL = 70;
+export const LESSON_QUALITY_MIN_CRITERION = 4;
+
+export const lessonQualitySchema = z.object({
+  verdict: z.enum(['pass', 'fail']),
+  /** 0–100: mean of the criteria × 10. */
+  total: z.number().min(0).max(100),
+  criteria: z
+    .array(
+      z.object({
+        key: z.enum(LESSON_QUALITY_CRITERIA),
+        score: z.number().min(0).max(10),
+        /** Why this score: a concrete moment from the lesson. */
+        comment: z.string().trim().min(1).max(500),
+      }),
+    )
+    .min(1)
+    .max(LESSON_QUALITY_CRITERIA.length),
+  /** 2–4 sentences to the trainer, respectful and concrete. */
+  forTrainer: z.string().trim().min(1).max(1200),
+  /** What must change before the next lesson (empty when nothing is critical). */
+  mustFix: z.array(z.string().trim().min(1).max(300)).max(5),
+});
+export type LessonQuality = z.infer<typeof lessonQualitySchema>;
+
 export const lessonAnalysisReportSchema = z.object({
   /** 2–4 sentences: what the lesson was and how it went. */
   summary: z.string().trim().min(1).max(2000),
@@ -217,6 +258,8 @@ export const lessonAnalysisReportSchema = z.object({
   protocol: lessonProtocolSchema.optional(),
   /** Facts collected by the server (attached after validation, not by the model). */
   signals: lessonSignalsSchema.optional(),
+  /** «Норма контроля» from the quality agent (absent in older analyses). */
+  quality: lessonQualitySchema.optional(),
 });
 export type LessonAnalysisReport = z.infer<typeof lessonAnalysisReportSchema>;
 

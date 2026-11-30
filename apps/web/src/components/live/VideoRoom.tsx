@@ -35,7 +35,7 @@ import {
 import { BackgroundPicker, currentBackground } from '@/components/live/BackgroundPicker';
 import { readBackgroundImage } from '@/lib/rtc/backgroundBlur';
 import { serverRecordings } from '@/lib/api/recordings';
-import { ServerRecordings, watchServerRecording } from '@/components/live/ServerRecordings';
+import { watchServerRecording } from '@/components/live/ServerRecordings';
 import {
   discardSavedRecording,
   googleClientId,
@@ -1505,7 +1505,6 @@ export function VideoRoom({
   ) : null;
 
   // A recording that never got finished (crash / power cut): offer to save it.
-  const serverRecEl = isHost ? <ServerRecordings /> : null;
   const orphanEl =
     isHost && orphans.length > 0 && rec === 'idle' ? (
       <div
@@ -1628,7 +1627,6 @@ export function VideoRoom({
     return (
       <>
         {orphanEl}
-        {serverRecEl}
         <section
           id="video-room"
           ref={dockRef}
@@ -2090,7 +2088,6 @@ export function VideoRoom({
       ))}
 
       {orphanEl}
-      {serverRecEl}
       <section
         id="video-room"
         ref={dockRef}

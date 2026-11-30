@@ -55,6 +55,21 @@ export class MockLlmProvider implements LlmProvider {
       const prompt = messages.filter((m) => m.role === 'user')[0]?.content ?? user;
       return JSON.stringify({ ...MOCK_REPORT, protocol: mockProtocol(prompt) });
     }
+    if (system.includes(LLM_TASK_MARKER.analysisQuality)) {
+      return JSON.stringify({
+        criteria: [
+          { key: 'structure', score: 8, comment: 'План озвучен в начале, итоги подведены в конце.' },
+          { key: 'clarity', score: 7, comment: 'Задание объяснено по шагам.' },
+          { key: 'practice', score: 7, comment: 'Упражнение выполнено на уроке.' },
+          { key: 'engagement', score: 6, comment: 'Вопрос участника разобран.' },
+          { key: 'pace', score: 7, comment: 'Темп ровный.' },
+          { key: 'problems', score: 7, comment: 'Техническая проблема решена.' },
+          { key: 'closure', score: 8, comment: 'Домашнее задание дано.' },
+        ],
+        forTrainer: 'Урок прошёл по плану. Чаще спрашивайте молчащих участников.',
+        mustFix: [],
+      });
+    }
     if (system.includes(LLM_TASK_MARKER.answersQuestions)) return JSON.stringify(mockAnswersQuestions(user));
     if (system.includes(LLM_TASK_MARKER.answersFeedback)) return JSON.stringify(mockAnswersFeedback(user));
     if (system.includes(LLM_TASK_MARKER.answersSummary)) return JSON.stringify(mockAnswersSummary(user));

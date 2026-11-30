@@ -577,6 +577,29 @@ export class RecordingsService implements OnModuleInit {
     return out.sort((a, b) => a.part - b.part || a.createdAt.localeCompare(b.createdAt));
   }
 
+  /**
+   * Sessions whose call recording is kept on this server and finished (no
+   * pieces for `quietMs`), newest activity first — for the automatic lesson
+   * protocol. Read-only.
+   */
+  async finishedSessions(quietMs: number): Promise<{ orgId: string; sessionId: string; lastAt: number }[]> {
+    type Row = { orgId: string; sessionId: string; lastAt: number; live: boolean; file: boolean };
+    const bySession = new Map<string, Row>();
+    for (const m of await this.all()) {
+      const key = `${m.orgId}:${m.sessionId}`;
+      const cur = bySession.get(key) ?? { orgId: m.orgId, sessionId: m.sessionId, lastAt: 0, live: false, file: false };
+      cur.lastAt = Math.max(cur.lastAt, this.lastPiece(m));
+      cur.live = cur.live || this.isLive(m);
+      cur.file = cur.file || (m.bytes > 0 && (await this.hasFile(m.id)));
+      bySession.set(key, cur);
+    }
+    const now = Date.now();
+    return [...bySession.values()]
+      .filter((s) => s.file && !s.live && now - s.lastAt >= quietMs)
+      .sort((a, b) => b.lastAt - a.lastAt)
+      .map(({ orgId, sessionId, lastAt }) => ({ orgId, sessionId, lastAt }));
+  }
+
   /** Recordings of this organisation that are not sent yet. */
   async pending(orgId: string): Promise<ServerRecording[]> {
     const list = (await this.all()).filter((m) => m.orgId === orgId && m.status !== 'done');

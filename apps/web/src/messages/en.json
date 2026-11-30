@@ -1140,6 +1140,44 @@
         "tech": "Tech problems",
         "tasks": "Task completion ({n})"
       }
+    },
+    "quality": {
+      "title": "Quality standard",
+      "pass": "Quality standard passed",
+      "fail": "Quality standard not passed",
+      "pending": "The AI controller is checking the lesson…",
+      "total": "of 100",
+      "rule": "Standard: 70 of 100 or more and no criterion below 4 of 10",
+      "forTrainer": "For the trainer",
+      "mustFix": "Fix before the next lesson",
+      "criteria": {
+        "structure": "Structure and plan",
+        "clarity": "Clear explanations",
+        "practice": "Practice in class",
+        "engagement": "Engagement",
+        "pace": "Pace and timing",
+        "problems": "Problem solving",
+        "closure": "Wrap-up and homework"
+      },
+      "page": {
+        "nav": "AI control",
+        "tour": "Lesson protocols and trainer scores: AI reviews every recorded lesson by itself.",
+        "title": "AI lesson control",
+        "hint": "After every lesson recorded on the server two AI agents work by themselves: the first writes the lesson protocol, the second checks the lesson against the quality standard and scores the trainer.",
+        "empty": "No protocols yet. They appear by themselves about 15–30 minutes after a recorded lesson.",
+        "open": "Open protocol",
+        "inProgress": "Protocol in progress",
+        "failed": "Failed",
+        "noQuality": "Score queued",
+        "passed": "Passed",
+        "notPassed": "Not passed",
+        "statPassed": "Passed",
+        "statFailed": "Not passed",
+        "statAvg": "Average score",
+        "lesson": "Lesson",
+        "date": "Date",
+        "result": "Quality standard"
+      }
     }
   },
   "sections": {

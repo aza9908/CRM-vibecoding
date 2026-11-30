@@ -65,6 +65,7 @@ export interface TranscribeResult {
 export const LLM_TASK_MARKER = {
   analysisNotes: '[[task:lesson-analysis-notes]]',
   analysisReport: '[[task:lesson-analysis-report]]',
+  analysisQuality: '[[task:lesson-analysis-quality]]',
   answersQuestions: '[[task:answers-questions]]',
   answersFeedback: '[[task:answers-feedback]]',
   answersSummary: '[[task:answers-summary]]',

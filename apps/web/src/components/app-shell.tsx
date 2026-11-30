@@ -12,6 +12,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
+  ShieldCheck,
   Ticket,
   Trophy,
   Video,
@@ -54,6 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const tr = useTranslations('rating');
   const tcur = useTranslations('curator');
   const tvr = useTranslations('videoRoom');
+  const tq = useTranslations('analysis.quality.page');
   const pathname = usePathname();
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
@@ -120,6 +122,18 @@ export function AppShell({ children }: { children: ReactNode }) {
             icon: Video,
             tourId: 'recordings',
             tourText: tvr('recTour'),
+          },
+        ]
+      : []),
+    // «ИИ-контроль»: lesson protocols + «Норма контроля», staff only.
+    ...(isTeacher
+      ? [
+          {
+            href: '/teacher/ai-control',
+            label: tq('nav'),
+            icon: ShieldCheck,
+            tourId: 'ai-control',
+            tourText: tq('tour'),
           },
         ]
       : []),

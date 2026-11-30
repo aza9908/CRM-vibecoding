@@ -101,6 +101,12 @@ export class AnalysisController {
     return this.analysis.generateFromRecording(user.orgId, user.sub, id, dto.locale);
   }
 
+  /** GET /analyses — every AI protocol of the organisation, newest first (no transcripts). */
+  @Get('analyses')
+  listAll(@CurrentUser() user: AuthUserPayload) {
+    return this.analysis.listForOrg(user.orgId);
+  }
+
   /** GET /lessons/:id/analyses — every analysis of a lesson, newest first. */
   @Get('lessons/:id/analyses')
   list(

@@ -50,6 +50,9 @@ const json = (body) => ({ method: 'POST', headers: { 'content-type': 'applicatio
       console.log('  strengths:', (a.report?.strengths ?? []).length, '· weaknesses:', (a.report?.weaknesses ?? []).length, '· recommendations:', (a.report?.recommendations ?? []).length);
       const p = a.report?.protocol;
       console.log('  protocol:', p ? `agenda ${(p.agenda ?? []).length} · timeline ${(p.timeline ?? []).length} · change ${(p.change ?? []).length} · student message ${p.studentMessage ? 'yes' : 'no'} · next-lesson lines ${(p.nextLessonNote ?? []).length}` : 'MISSING');
+      const q = a.report?.quality;
+      console.log('  quality (agent 2):', q ? `${q.verdict} · ${q.total}/100 · criteria ${q.criteria.length} · must fix ${q.mustFix.length}` : 'MISSING');
+      if (!q) failed = true;
       console.log('  audio source:', a.audioSource ?? '?');
     }
   } catch (err) {

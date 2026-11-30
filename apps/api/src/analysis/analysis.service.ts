@@ -15,7 +15,12 @@ import { join } from 'node:path';
 import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import {
   ANALYSIS_AUDIO_MAX_BYTES,
+  LESSON_QUALITY_CRITERIA,
+  LESSON_QUALITY_MIN_CRITERION,
+  LESSON_QUALITY_PASS_TOTAL,
   lessonAnalysisReportSchema,
+  lessonQualitySchema,
+  type LessonQuality,
   type FinishAnalysisDto,
   type LessonAnalysis,
   type LessonAnalysisAudioSource,
@@ -41,6 +46,7 @@ import { SessionEventsService } from '../session-events/session-events.service';
 import {
   formatStamp,
   notesMessages,
+  qualityMessages,
   repairMessages,
   reportMessages,
   splitIntoWindows,
@@ -82,6 +88,13 @@ interface AudioMeta {
   /** Set at `finish` (needed to resume the job after a restart). */
   mimeType?: string;
 }
+
+/** Automatic protocol: a finished server recording quiet this long gets one. */
+const AUTO_QUIET_MS = 10 * 60_000;
+const AUTO_SWEEP_MS = 10 * 60_000;
+/** Server copies live 7 days — older recordings are not picked up. */
+const AUTO_MAX_AGE_MS = 7 * 24 * 3600_000;
+const AUTO_MAX_FAILED = 2;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -146,6 +159,152 @@ export class AnalysisService implements OnModuleInit {
       // The table may not exist yet on a database that is being migrated.
       this.logger.warn(`could not resume unfinished analyses: ${String(err)}`);
     }
+    // The AI protocol + «Норма контроля» run by themselves after every
+    // recorded lesson (AUTO_LESSON_PROTOCOL=off disables it).
+    if (process.env.AUTO_LESSON_PROTOCOL !== 'off' && process.env.NODE_ENV !== 'test') {
+      setTimeout(() => void this.autoSweep(), 2 * 60_000).unref();
+      setInterval(() => void this.autoSweep(), AUTO_SWEEP_MS).unref();
+    }
+  }
+
+  private sweeping = false;
+
+  /**
+   * One step per sweep, to keep the server light: either start the protocol
+   * for a finished server recording that has none, or run the quality agent
+   * on a finished protocol that has no «Норма контроля» yet.
+   */
+  async autoSweep(): Promise<void> {
+    if (this.sweeping) return;
+    this.sweeping = true;
+    try {
+      const now = Date.now();
+      for (const rec of await this.recordings.finishedSessions(AUTO_QUIET_MS)) {
+        if (now - rec.lastAt > AUTO_MAX_AGE_MS) continue;
+        const session = await this.db.query.liveSessions.findFirst({
+          where: and(eq(liveSessions.id, rec.sessionId), eq(liveSessions.organizationId, rec.orgId)),
+          columns: { status: true },
+        });
+        if (!session || session.status === 'live') continue;
+        const rows = await this.db
+          .select({ id: lessonAnalyses.id, status: lessonAnalyses.status, report: lessonAnalyses.report })
+          .from(lessonAnalyses)
+          .where(and(eq(lessonAnalyses.sessionId, rec.sessionId), eq(lessonAnalyses.organizationId, rec.orgId)));
+        if (rows.some((r) => r.status === 'queued' || r.status === 'processing')) continue;
+        const done = rows.find((r) => r.status === 'done' && (r.report as LessonAnalysisReport | null)?.protocol);
+        if (done) continue;
+        if (rows.filter((r) => r.status === 'failed').length >= AUTO_MAX_FAILED) continue;
+        await this.generateFromRecording(rec.orgId, 'auto', rec.sessionId, 'ru');
+        this.logger.log(`analysis: automatic protocol started for a recorded session`);
+        return;
+      }
+      // No new recording to process: give one finished protocol its quality check.
+      const recent = await this.db
+        .select()
+        .from(lessonAnalyses)
+        .where(and(eq(lessonAnalyses.status, 'done'), gt(lessonAnalyses.createdAt, new Date(now - AUTO_MAX_AGE_MS))))
+        .orderBy(desc(lessonAnalyses.createdAt));
+      const target = recent.find((r) => {
+        const rep = r.report as LessonAnalysisReport | null;
+        return rep?.protocol && !rep.quality;
+      });
+      if (target) await this.addQuality(target.id);
+    } catch (err) {
+      this.logger.warn(`automatic protocol sweep: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      this.sweeping = false;
+    }
+  }
+
+  /** Runs the quality agent on a finished analysis that lacks «Норма контроля». */
+  private async addQuality(id: string): Promise<void> {
+    const row = await this.db.query.lessonAnalyses.findFirst({ where: eq(lessonAnalyses.id, id) });
+    const report = row?.report as LessonAnalysisReport | null;
+    if (!row || row.status !== 'done' || !report?.protocol || report.quality) return;
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 10 * 60_000);
+    try {
+      const quality = await this.assessQuality(
+        report,
+        { locale: row.locale as LessonAnalysisLocale, lessonTitle: row.title, durationSec: row.durationSec },
+        abort.signal,
+      );
+      if (!quality) return;
+      await this.db
+        .update(lessonAnalyses)
+        .set({ report: { ...report, quality } })
+        .where(eq(lessonAnalyses.id, id));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Agent 2 — «Норма контроля». Scores come from the model; the total and the
+   * pass/fail verdict are computed here. Never fails the analysis: null when
+   * the answer is unusable.
+   */
+  private async assessQuality(
+    report: LessonAnalysisReport,
+    input: { locale: LessonAnalysisLocale; lessonTitle: string; durationSec: number | null; signals?: string },
+    signal: AbortSignal,
+  ): Promise<LessonQuality | null> {
+    try {
+      const { signals: _signals, quality: _quality, ...review } = report;
+      const raw = await this.withRetry(
+        () =>
+          this.llm.complete(
+            qualityMessages({ ...input, review: JSON.stringify(review).slice(0, 40_000) }),
+            { temperature: 0.1, maxTokens: 2_500, signal },
+          ),
+        signal,
+      );
+      const json = this.extractJson(raw) as { criteria?: unknown; forTrainer?: unknown; mustFix?: unknown } | null;
+      if (!json || !Array.isArray(json.criteria)) return null;
+      const byKey = new Map<string, LessonQuality['criteria'][number]>();
+      for (const c of json.criteria as Record<string, unknown>[]) {
+        const key = String(c?.key ?? '') as LessonQuality['criteria'][number]['key'];
+        const score = Number(c?.score);
+        if (!LESSON_QUALITY_CRITERIA.includes(key) || !Number.isFinite(score) || byKey.has(key)) continue;
+        byKey.set(key, {
+          key,
+          score: Math.round(Math.min(10, Math.max(0, score)) * 10) / 10,
+          comment: String(c?.comment ?? '').trim().slice(0, 500) || '—',
+        });
+      }
+      if (byKey.size < LESSON_QUALITY_CRITERIA.length) return null;
+      const criteria = LESSON_QUALITY_CRITERIA.map((k) => byKey.get(k)!);
+      const total = Math.round((criteria.reduce((a, c) => a + c.score, 0) / criteria.length) * 10);
+      const verdict =
+        total >= LESSON_QUALITY_PASS_TOTAL && criteria.every((c) => c.score >= LESSON_QUALITY_MIN_CRITERION)
+          ? 'pass'
+          : 'fail';
+      const parsed = lessonQualitySchema.safeParse({
+        verdict,
+        total,
+        criteria,
+        forTrainer: String(json.forTrainer ?? '').trim().slice(0, 1200) || '—',
+        mustFix: Array.isArray(json.mustFix)
+          ? json.mustFix.map((m) => String(m).trim().slice(0, 300)).filter(Boolean).slice(0, 5)
+          : [],
+      });
+      return parsed.success ? parsed.data : null;
+    } catch (err) {
+      if (signal.aborted) throw err;
+      this.logger.warn(`quality agent: ${err instanceof Error ? err.message : String(err)}`);
+      return null;
+    }
+  }
+
+  /** Every analysis of the organisation, newest first (no transcripts) — «ИИ-контроль». */
+  async listForOrg(orgId: string): Promise<LessonAnalysis[]> {
+    const rows = await this.db
+      .select()
+      .from(lessonAnalyses)
+      .where(eq(lessonAnalyses.organizationId, orgId))
+      .orderBy(desc(lessonAnalyses.createdAt))
+      .limit(100);
+    return rows.map((r) => this.toDto(r, false));
   }
 
   // ── audio pieces ─────────────────────────────────────────────────────────
@@ -351,6 +510,7 @@ export class AnalysisService implements OnModuleInit {
       return this.toDto(latest);
     }
     if (latest?.status === 'done' && (latest.report as LessonAnalysisReport | null)?.protocol) {
+      if (!(latest.report as LessonAnalysisReport).quality) void this.addQuality(latest.id).catch(() => undefined);
       return this.toDto(latest);
     }
     const now = Date.now();
@@ -680,6 +840,19 @@ export class AnalysisService implements OnModuleInit {
         return await this.fail(id, 'bad_report');
       }
       const final = this.withNames(report, digest?.labels ?? new Map());
+      // 5. Agent 2 — «Норма контроля» for the trainer (skipped if unusable).
+      await this.setProgress(id, 95, 'report');
+      const quality = await this.assessQuality(
+        final,
+        {
+          locale: row.locale as LessonAnalysisLocale,
+          lessonTitle: digest?.lessonTitle ?? row.title,
+          durationSec,
+          signals: digest?.text,
+        },
+        abort.signal,
+      );
+      if (quality) final.quality = quality;
       if (digest) final.signals = digest.facts;
 
       await this.db

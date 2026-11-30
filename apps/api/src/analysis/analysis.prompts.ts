@@ -188,6 +188,51 @@ ${input.material}`,
   ];
 }
 
+/**
+ * Agent 2 — «Норма контроля»: grades the trainer on fixed criteria from the
+ * finished review + protocol (agent 1) and the session signals. The verdict
+ * itself is computed on the server from the scores.
+ */
+export function qualityMessages(input: {
+  locale: LessonAnalysisLocale;
+  lessonTitle: string;
+  durationSec: number | null;
+  /** Agent 1's report (summary, scores, strengths, weaknesses, protocol) as JSON. */
+  review: string;
+  signals?: string;
+}): ChatMessage[] {
+  const language = LANGUAGE_NAME[input.locale];
+  return [
+    {
+      role: 'system',
+      content: `${LLM_TASK_MARKER.analysisQuality}
+You are the head of training quality control. Another reviewer already analysed a recorded live lesson; using that review and the facts the LMS collected, grade the TRAINER against the company's lesson standard. Be fair and evidence-based: every score must rest on something in the material, and missing evidence means a middle score (5), not a low one.
+Criteria (score each 0–10):
+- structure: the plan was announced, the lesson followed it, the result was summed up.
+- clarity: explanations and tasks were clear; students knew what to do.
+- practice: enough hands-on work during the lesson, not only talking.
+- engagement: students spoke, asked, answered; the trainer drew in silent ones.
+- pace: timing fit the plan, no rushing or dragging.
+- problems: technical and learning problems were noticed and resolved.
+- closure: homework / next steps and what happens next were stated clearly.
+Rules: "comment" names the concrete moment or fact behind the score. "forTrainer": 2–4 respectful, concrete sentences addressed to the trainer. "mustFix": only things that must change before the next lesson (empty list when nothing is critical). Never invent names. Write every text value in ${language}.
+Answer with ONE JSON object and nothing else:
+{"criteria":[{"key":"structure","score":0,"comment":"..."}, ... all 7 keys ...],"forTrainer":"...","mustFix":["..."]}`,
+    },
+    {
+      role: 'user',
+      content: `Lesson: ${input.lessonTitle}
+Recording length: ${input.durationSec != null ? formatStamp(input.durationSec) : 'unknown'}
+
+SESSION SIGNALS (collected by the LMS, students anonymised):
+${input.signals || '(none)'}
+
+REVIEW AND PROTOCOL (from the first reviewer):
+${input.review}`,
+    },
+  ];
+}
+
 /** Second attempt after an answer that was not valid JSON for the schema. */
 export function repairMessages(previous: ChatMessage[], badAnswer: string, problem: string): ChatMessage[] {
   return [

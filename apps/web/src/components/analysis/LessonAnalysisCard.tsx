@@ -26,6 +26,7 @@ import {
 } from '@/lib/api/lesson-analysis';
 import { ApiError } from '@/lib/api/client';
 import { LessonProtocolView, protocolAsText } from '@/components/analysis/LessonProtocol';
+import { LessonQualityView } from '@/components/analysis/LessonQuality';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
@@ -177,6 +178,9 @@ export function LessonAnalysisReportView({
 
   return (
     <div className="space-y-5" data-analysis-report>
+      {/* «Норма контроля» — agent 2's grade of the trainer. */}
+      <LessonQualityView analysis={analysis} />
+
       {/* «Протокол урока» — the trainer's take-away, printable. */}
       {r.protocol ? <LessonProtocolView analysis={analysis} /> : protocolAction}
 
