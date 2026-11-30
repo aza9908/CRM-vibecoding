@@ -7,6 +7,7 @@ import { GroqProvider } from './groq.provider';
 import { GroqWhisperTranscriber } from './groq-whisper.transcriber';
 import type { LlmProvider, SpeechToText } from './llm-provider.interface';
 import { MockLlmProvider } from './mock.provider';
+import { BudgetedProvider, aiBudget } from './ai-budget';
 
 export type LlmProviderName = 'claude' | 'groq' | 'mock';
 
@@ -72,6 +73,17 @@ export function createLlmProvider(config: ConfigService): LlmProvider {
     model = config.get<string>('GROQ_MODEL') ?? 'openai/gpt-oss-120b';
   } else {
     provider = new MockLlmProvider();
+  }
+  // Paid vendors go through the spending limit (AI_DAILY_LIMIT_USD / AI_MONTHLY_LIMIT_USD).
+  if (name !== 'mock') {
+    const budget = aiBudget();
+    provider = new BudgetedProvider(
+      provider,
+      budget,
+      name === 'claude' ? 'claude-opus-5-5' : 'groq',
+      Number(config.get<string>('AI_STT_USD_PER_HOUR')) || 0.5,
+    );
+    logger.log(`AI spending limit: ${budget.dailyUsd} USD/day, ${budget.monthlyUsd} USD/month`);
   }
   // One greppable line (the deploy workflow's analysis-smoke reads it). No keys.
   logger.log(

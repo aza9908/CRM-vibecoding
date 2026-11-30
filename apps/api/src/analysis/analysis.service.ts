@@ -53,6 +53,7 @@ import {
   transcriptLines,
 } from './analysis.prompts';
 import { buildSessionDigest } from './analysis.signals';
+import { aiBudget } from '../ai/providers/ai-budget';
 import { AudioExtractorService } from './audio-extractor.service';
 
 type AnalysisRow = typeof lessonAnalyses.$inferSelect;
@@ -176,6 +177,10 @@ export class AnalysisService implements OnModuleInit {
    */
   async autoSweep(): Promise<void> {
     if (this.sweeping) return;
+    // Automatic work never eats the last part of the AI budget: live lessons
+    // (assistant, answers) keep a reserve of 30%.
+    const budget = aiBudget();
+    if (this.llm.name !== 'mock' && budget.remaining() < Math.min(budget.dailyUsd, budget.monthlyUsd) * 0.3) return;
     this.sweeping = true;
     try {
       const now = Date.now();

@@ -1054,7 +1054,8 @@
       "llm_truncated": "Sun'iy intellekt javobi juda uzun bo'lib, uzilib qoldi. Qayta urinib ko'ring.",
       "stt_not_configured": "Nutqni aniqlash sozlanmagan: serverga ELEVENLABS_API_KEY yoki GROQ_API_KEY kalitini qo'shing.",
       "ffmpeg_missing": "Serverda ffmpeg yo'q — qo'ng'iroq yozuvidan ovozni ajratib bo'lmaydi.",
-      "ffmpeg_failed": "Qo'ng'iroq yozuvidan ovozni ajratib bo'lmadi."
+      "ffmpeg_failed": "Qo'ng'iroq yozuvidan ovozni ajratib bo'lmadi.",
+      "ai_budget_exceeded": "SI xarajatlarining bugungi yoki oylik limiti tugadi. Limit yangilanganda tahlil davom etadi yoki serverdagi limitni oshiring."
     },
     "overall": "Umumiy baho",
     "outOf10": "10 dan",

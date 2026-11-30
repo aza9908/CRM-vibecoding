@@ -226,6 +226,7 @@ jobs:
           echo "nginx (today): 502/504 on the API → $(grep -cE '" (502|504) ' /var/log/nginx/access.log 2>/dev/null || echo n/a)"
           echo "AI analysis log (last 12):"
           docker logs --since 6h lms-api-1 2>&1 | grep -iE "analysis|quality agent|protocol" | sed -E 's/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22,}/<id>/g' | cut -c1-220 | tail -12
+          echo "AI spend: $(docker exec lms-api-1 sh -c 'cat "${AI_USAGE_FILE:-${RECORDINGS_DIR:-/data/recordings}/ai-usage.json}" 2>/dev/null' || echo none)"
           docker exec lms-db-1 psql -U lms -d lms -At -c "select to_char(created_at,'DD.MM HH24:MI'), status, stage, round(progress), coalesce(error,''), left(title,40), coalesce(report->'quality'->>'verdict','-'), coalesce(report->'quality'->>'total','-'), 'dur ' || coalesce(duration_sec::text,'-'), 'chars ' || coalesce(length(transcript)::text,'-'), coalesce(audio_source,'-'), (select string_agg((c->>'key') || '=' || (c->>'score'), ' ') from jsonb_array_elements(report->'quality'->'criteria') c) from lesson_analyses order by created_at desc limit 8" 2>&1 | sed 's/^/  /'
           echo "nginx errors (crit/alert/emerg, last 8, addresses removed):"
           grep -hE '\[(crit|alert|emerg)\]' /var/log/nginx/error.log 2>/dev/null | tail -8 | sed -E 's/client: [0-9a-f.:]+/client: <ip>/; s/request: "[A-Z]+ [^ ?"]*/request: "<path>/' | cut -c1-260

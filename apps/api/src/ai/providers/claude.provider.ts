@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
+import type { UsageSink } from './ai-budget';
 
 import {
   FAST_LLM_TASKS,
@@ -54,6 +55,7 @@ export class ClaudeProvider implements LlmProvider {
   readonly fastModel: string;
   private readonly maxTokens: number;
   private readonly fallbacks: boolean;
+  private usageSink: UsageSink | null = null;
 
   constructor(
     opts: ClaudeProviderOptions,
@@ -141,11 +143,25 @@ export class ClaudeProvider implements LlmProvider {
       .trim();
   }
 
+  /** Receives the billed tokens of every call (the spending limit). */
+  setUsageSink(sink: UsageSink): void {
+    this.usageSink = sink;
+  }
+
+  private report(message: Anthropic.Beta.BetaMessage): void {
+    const u = message.usage;
+    if (!u || !this.usageSink) return;
+    const input =
+      (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+    this.usageSink(message.model, input, u.output_tokens ?? 0);
+  }
+
   async complete(messages: ChatMessage[], opts?: LlmStreamOptions): Promise<string> {
     const body = this.toRequest(messages, opts);
     const message = await this.client.beta.messages
       .stream(body, { signal: opts?.signal })
       .finalMessage();
+    this.report(message);
     this.check(message);
     return this.textOf(message);
   }
@@ -159,6 +175,7 @@ export class ClaudeProvider implements LlmProvider {
       }
     }
     const message = await stream.finalMessage();
+    this.report(message);
     if (message.stop_reason === 'refusal') {
       throw new LlmOutputError('llm_refused', 'Claude declined the request');
     }

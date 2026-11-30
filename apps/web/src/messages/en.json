@@ -1054,7 +1054,8 @@
       "llm_truncated": "The AI answer was too long and got cut off. Please try again.",
       "stt_not_configured": "Speech recognition is not configured: add ELEVENLABS_API_KEY or GROQ_API_KEY on the server.",
       "ffmpeg_missing": "ffmpeg is not installed on the server — the sound cannot be extracted from the call recording.",
-      "ffmpeg_failed": "Could not extract the sound from the call recording."
+      "ffmpeg_failed": "Could not extract the sound from the call recording.",
+      "ai_budget_exceeded": "The AI spending limit for today or this month is reached. The review resumes when the limit resets, or raise the limit on the server."
     },
     "overall": "Overall score",
     "outOf10": "out of 10",
