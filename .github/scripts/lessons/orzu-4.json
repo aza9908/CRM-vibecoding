@@ -230,7 +230,7 @@
   {
    "type": "text",
    "blockRole": "task",
-   "content": "**Шаг 1 · Аккаунт GitHub · GitHub akkaunt**\ngithub.com → **Sign up** → почта, пароль, имя латиницей → код из письма. Запишите логин и пароль.\ngithub.com → **Sign up** → pochta, parol, lotincha nom → xatdagi kod. Login va parolni yozib qoʻying.\n\n**Шаг 2 · Репозиторий · Repozitoriy**\n**+** вверху справа → **New repository** → имя латиницей (например orzu-lms) → **Private** → **Create repository**.\n**+** yuqori oʻngda → **New repository** → lotincha nom → **Private** → **Create repository**.\n\n**Шаг 3 · Ссылка → Claude Code · Havola → Claude Code**\nСкопируйте ссылку на странице репозитория (значок 📋). Откройте папку проекта в VS Code, вставьте промпт в Claude, замените [ссылку] на свою и отправьте.\nRepozitoriy sahifasidan havolani nusxalang. VS Code da loyiha papkasini oching, promptni Claude ga qoʻying, havolani almashtiring va yuboring.\n\nПРОМПТ · Загрузить проект на GitHub\nВот ссылка на мой репозиторий на GitHub: [вставьте ссылку]. Загрузи в него весь мой проект из этой папки. Перед загрузкой проверь, что пароли, ключи и файл .env не попадут на GitHub. Если нужно войти в GitHub — скажи, что нажать. В конце дай ссылку и скажи, какие файлы загружены.\n\nPROMPT · Loyihani GitHubga yuklash\nMana GitHubdagi repozitoriyim havolasi: [havolani qoʻying]. Shu papkadagi butun loyihamni unga yukla. Yuklashdan oldin parollar, kalitlar va .env fayli GitHubga tushmasligini tekshir. GitHubga kirish kerak boʻlsa — nimani bosishni ayt. Oxirida havolani ber va qaysi fayllar yuklanganini ayt.\n\n**Шаг 4 · Проверка · Tekshirish**\nОбновите страницу репозитория: файлы проекта видны, файла .env нет. Claude просит войти — войдите и нажмите **Authorize**.\nSahifani yangilang: fayllar koʻrinadi, .env yoʻq. Kirish soʻralsa — kiring va **Authorize** ni bosing.\n\n**Шаг 5 · Доступ Бехрузу · Behruzga ruxsat**\n**Settings → Collaborators → Add people** → логин Бехруза (в чате урока) и **aza9908**.\n**Settings → Collaborators → Add people** → Behruz logini (dars chatida) va **aza9908**.\n\nОшибка? Скопируйте её целиком в Claude и напишите «исправь». Xato boʻlsa — Claude ga yuboring va «tuzat» deb yozing.",
+   "content": "**Шаг 1 · Аккаунт GitHub · GitHub akkaunt**\nЕсть аккаунт — пропустите шаг. Akkaunt boʻlsa — oʻtkazib yuboring.\n\n**Что сделать · Nima qilish kerak**\n1. Откройте github.com и нажмите **Sign up** · github.com → **Sign up**\n2. Почта, пароль, имя латиницей · Pochta, parol, lotincha nom\n3. Введите код из письма GitHub · Xatdagi kodni kiriting\n4. Запишите логин и пароль · Login va parolni yozib qoʻying",
    "options": {
     "icon": "tools"
    }
@@ -238,7 +238,39 @@
   {
    "type": "text",
    "blockRole": "task",
-   "content": "**После каждого шага вернитесь в блок 1 и поставьте галочку ✓**\n**Har bir qadamdan keyin 1-blokka qaytib belgilang ✓**",
+   "content": "**Шаг 2 · Репозиторий · Repozitoriy**\nПустая «папка» для проекта на GitHub. GitHubda loyiha uchun boʻsh «papka».\n\n**Что сделать · Nima qilish kerak**\n1. **+** вверху справа → **New repository** · **+** yuqori oʻngda → **New repository**\n2. Имя латиницей, например orzu-lms · Lotincha nom, masalan orzu-lms\n3. Выберите **Private** · **Private** ni tanlang\n4. Нажмите **Create repository** · **Create repository** ni bosing",
+   "options": {
+    "icon": "tools"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Шаг 3 · Ссылка → Claude Code · Havola → Claude Code**\nClaude сам загрузит проект по ссылке. Claude havola orqali loyihani oʻzi yuklaydi.\n\n**Что сделать · Nima qilish kerak**\n1. Скопируйте ссылку на странице репозитория (значок 📋) · Havolani nusxalang\n2. VS Code → **File → Open Folder** → папка проекта · Loyiha papkasini oching\n3. Нажмите **Copy** у промпта ниже, вставьте в Claude, вместо [ссылки] — свою · Promptni nusxalang, havolani almashtiring\n4. Отправьте · Yuboring\n\nПРОМПТ · Загрузить проект на GitHub\nВот ссылка на мой репозиторий на GitHub: [вставьте ссылку]. Загрузи в него весь мой проект из этой папки. Перед загрузкой проверь, что пароли, ключи и файл .env не попадут на GitHub. Если нужно войти в GitHub — скажи, что нажать. В конце дай ссылку и скажи, какие файлы загружены.\n\nPROMPT · Loyihani GitHubga yuklash\nMana GitHubdagi repozitoriyim havolasi: [havolani qoʻying]. Shu papkadagi butun loyihamni unga yukla. Yuklashdan oldin parollar, kalitlar va .env fayli GitHubga tushmasligini tekshir. GitHubga kirish kerak boʻlsa — nimani bosishni ayt. Oxirida havolani ber va qaysi fayllar yuklanganini ayt.",
+   "options": {
+    "icon": "tools"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Шаг 4 · Проверка · Tekshirish**\nУбедимся, что проект на GitHub и секретов там нет. Loyiha GitHubda va sirlar yoʻqligiga ishonch hosil qilamiz.\n\n**Что сделать · Nima qilish kerak**\n1. Claude просит войти — войдите и нажмите **Authorize** · Kirish soʻralsa — **Authorize**\n2. Обновите страницу репозитория: файлы видны · Sahifani yangilang: fayllar koʻrinadi\n3. Файла **.env** в списке нет · **.env** fayli yoʻq\n4. Ошибка? Скопируйте её в Claude и напишите «исправь» · Xato boʻlsa — Claude ga yuboring: «tuzat»",
+   "options": {
+    "icon": "checklist"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Шаг 5 · Доступ Бехрузу · Behruzga ruxsat**\nБехруз сможет перенести проект на сервер клиники. Behruz loyihani klinika serveriga koʻchira oladi.\n\n**Что сделать · Nima qilish kerak**\n1. **Settings → Collaborators → Add people** · **Settings → Collaborators → Add people**\n2. Логин Бехруза (в чате урока) → **Add** · Behruz logini (dars chatida) → **Add**\n3. Так же добавьте **aza9908** · **aza9908** ni ham qoʻshing",
+   "options": {
+    "icon": "handshake"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**✓ После каждого шага — галочка в блоке 1**\n**✓ Har bir qadamdan keyin — 1-blokda belgi**",
    "options": {
     "icon": "checklist"
    }
@@ -252,9 +284,49 @@
   {
    "type": "text",
    "blockRole": "task",
-   "content": "**Дальше: проект на сервере клиники · Keyingi qadam: loyiha klinika serverida**\n\nКогда проект на GitHub, **Бехруз поможет перенести его на сервер клиники**. Loyiha GitHubda boʻlgach, **Behruz uni klinika serveriga koʻchirishga yordam beradi**.\n\n**Сервер уже есть · Server tayyor**\nVPS: 8 vCPU, около 32 ГБ RAM, диск 296 GiB, Debian 13. Работают Docker, Compose, Coolify, Traefik и HTTPS.\nVPS: 8 vCPU, ~32 GB RAM, 296 GiB disk, Debian 13. Docker, Compose, Coolify, Traefik va HTTPS ishlaydi.\n\n**Свой адрес · Oʻz manzili**\nДомен orzumedical.uz: каждому проекту можно выделить поддомен. Сервер уже обслуживает рабочие системы клиники, поэтому ресурсы на 14 проектов Бехруз рассчитает отдельно.\norzumedical.uz domeni: har bir loyihaga subdomen ajratish mumkin. Server klinikaning ishchi tizimlariga ham xizmat qiladi, resurslarni Behruz alohida hisoblaydi.\n\n**Репозиторий клиники · Klinika repozitoriysi**\nПредлагается приватный репозиторий ai-projects под владением клиники: отдельная папка на каждый проект, изменения через pull request, у участников права write.\nKlinikaga tegishli yopiq ai-projects repozitoriysi: har bir loyihaga alohida papka, oʻzgarishlar pull request orqali, ishtirokchilarda write huquqi.\n\n**Как запускается · Qanday ishga tushadi**\nЗапуск на стороне клиники через Coolify/Compose: у каждого проекта своё приложение и свои лимиты. Пароли и ключи хранятся на сервере, не в GitHub.\nKlinika tomonida Coolify/Compose orqali: har bir loyihaga alohida ilova va limitlar. Parol va kalitlar serverda saqlanadi, GitHubda emas.\n\n**Данные · Maʼlumotlar**\nУчимся на синтетических или обезличенных данных. Реальные данные пациентов и внешние AI-сервисы — только после согласования с ответственным лицом клиники. Для общей аналитики (DWH) — отдельная база PostgreSQL и доступ только для чтения.\nSintetik yoki anonimlashtirilgan maʼlumotlarda oʻrganamiz. Bemorlarning haqiqiy maʼlumotlari va tashqi AI-xizmatlar — faqat klinikaning masʼul shaxsi bilan kelishilgandan keyin.",
+   "content": "**Дальше · Бехруз поможет · Behruz yordam beradi**\nКогда проект на GitHub, Бехруз переносит его на сервер клиники. Loyiha GitHubda boʻlgach, Behruz uni klinika serveriga koʻchiradi.\n\n**Что сделать · Nima qilish kerak**\n1. Проект на GitHub и доступ Бехрузу дан · Loyiha GitHubda, Behruzga ruxsat berilgan\n2. Ждите сообщения Бехруза в чате группы · Guruh chatida Behruz xabarini kuting",
    "options": {
     "icon": "handshake"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Сервер клиники · Klinika serveri**\nVPS: 8 vCPU, около 32 ГБ RAM, диск 296 GiB, Debian 13. Работают Docker, Compose, Coolify, Traefik и HTTPS. Сервер уже обслуживает рабочие системы клиники, поэтому ресурсы на 14 проектов Бехруз рассчитает отдельно.\n\n**Что сделать · Nima qilish kerak**\n1. Ничего делать не нужно — сервер готов · Hech narsa qilish shart emas — server tayyor",
+   "options": {
+    "icon": "database"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Свой адрес · Oʻz manzili**\nКаждому проекту можно выделить поддомен orzumedical.uz. Har bir loyihaga orzumedical.uz subdomeni ajratiladi.\n\n**Что сделать · Nima qilish kerak**\n1. Придумайте короткое имя для адреса, например lms.orzumedical.uz · Manzil uchun qisqa nom oʻylang",
+   "options": {
+    "icon": "rocket"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Репозиторий клиники ai-projects · Klinika repozitoriysi**\nПриватный репозиторий под владением клиники: своя папка на каждый проект, изменения через pull request, у участников права write. Klinikaga tegishli yopiq repozitoriy: har loyihaga papka, oʻzgarishlar pull request orqali.\n\n**Что сделать · Nima qilish kerak**\n1. Примите приглашение в ai-projects, когда оно придёт на почту · Taklif pochtaga kelganda qabul qiling",
+   "options": {
+    "icon": "tools"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Как запускается · Qanday ishga tushadi**\nЗапуск на стороне клиники через Coolify/Compose: у каждого проекта своё приложение и лимиты. Klinika tomonida Coolify/Compose orqali, har loyihaga alohida ilova va limitlar.\n\n**Что сделать · Nima qilish kerak**\n1. Пароли и ключи не кладите в GitHub — они хранятся на сервере · Parol va kalitlarni GitHubga qoʻymang — ular serverda",
+   "options": {
+    "icon": "alert"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Данные · Maʼlumotlar**\nУчимся на синтетических или обезличенных данных. Для общей аналитики (DWH) — отдельная база PostgreSQL и доступ только для чтения. Sintetik yoki anonim maʼlumotlarda oʻrganamiz.\n\n**Что сделать · Nima qilish kerak**\n1. Реальные данные пациентов не загружайте · Bemorlarning haqiqiy maʼlumotlarini yuklamang\n2. Реальные данные и внешние AI-сервисы — только после согласования с ответственным лицом клиники · Faqat masʼul shaxs bilan kelishib",
+   "options": {
+    "icon": "alert"
    }
   }
  ]

@@ -23,6 +23,13 @@ def inp(t, icon='pen', required=False):
 def sel(t, choices, icon='question'):
     return {'type': 'input_select', 'blockRole': 'exercise', 'content': t, 'options': {'icon': icon, 'choices': choices}}
 
+def card(title, why, todo, icon='tools', extra=None):
+    """One small workbook card: a title, one line of why, and «Что сделать» steps."""
+    body = '**' + title + '**\n' + why + '\n\n**Что сделать · Nima qilish kerak**\n' + '\n'.join(f'{i}. {t}' for i, t in enumerate(todo, 1))
+    if extra:
+        body += '\n\n' + extra
+    return text(body, icon=icon)
+
 YES = [{'value': 'yes', 'label': '✓ Сделал · Qildim', 'tone': 'ok'}, {'value': 'no', 'label': 'Ещё нет · Hali yoʻq', 'tone': 'bad'}]
 
 board = {
@@ -73,42 +80,59 @@ blocks = [
     # ── Блок 2 · делаем ──
     sec('2 · Делаем по шагам · Qadamma-qadam qilamiz'),
     {'type': 'image', 'imageUrl': '/workbook/orzu4/oz4-04.e12d9f7ba4.w2560.jpg', 'content': 'Шаг 3 · Загружаем на GitHub: 4 шага', 'blockRole': 'slide'},
-    text('**Шаг 1 · Аккаунт GitHub · GitHub akkaunt**\n'
-         'github.com → **Sign up** → почта, пароль, имя латиницей → код из письма. Запишите логин и пароль.\n'
-         'github.com → **Sign up** → pochta, parol, lotincha nom → xatdagi kod. Login va parolni yozib qoʻying.\n\n'
-         '**Шаг 2 · Репозиторий · Repozitoriy**\n'
-         '**+** вверху справа → **New repository** → имя латиницей (например orzu-lms) → **Private** → **Create repository**.\n'
-         '**+** yuqori oʻngda → **New repository** → lotincha nom → **Private** → **Create repository**.\n\n'
-         '**Шаг 3 · Ссылка → Claude Code · Havola → Claude Code**\n'
-         'Скопируйте ссылку на странице репозитория (значок 📋). Откройте папку проекта в VS Code, вставьте промпт в Claude, замените [ссылку] на свою и отправьте.\n'
-         'Repozitoriy sahifasidan havolani nusxalang. VS Code da loyiha papkasini oching, promptni Claude ga qoʻying, havolani almashtiring va yuboring.\n\n'
-         + PROMPT_RU + '\n\n' + PROMPT_UZ + '\n\n'
-         '**Шаг 4 · Проверка · Tekshirish**\n'
-         'Обновите страницу репозитория: файлы проекта видны, файла .env нет. Claude просит войти — войдите и нажмите **Authorize**.\n'
-         'Sahifani yangilang: fayllar koʻrinadi, .env yoʻq. Kirish soʻralsa — kiring va **Authorize** ni bosing.\n\n'
-         '**Шаг 5 · Доступ Бехрузу · Behruzga ruxsat**\n'
-         '**Settings → Collaborators → Add people** → логин Бехруза (в чате урока) и **aza9908**.\n'
-         '**Settings → Collaborators → Add people** → Behruz logini (dars chatida) va **aza9908**.\n\n'
-         'Ошибка? Скопируйте её целиком в Claude и напишите «исправь». Xato boʻlsa — Claude ga yuboring va «tuzat» deb yozing.', icon='tools'),
-    text('**После каждого шага вернитесь в блок 1 и поставьте галочку ✓**\n**Har bir qadamdan keyin 1-blokka qaytib belgilang ✓**', icon='checklist'),
+    card('Шаг 1 · Аккаунт GitHub · GitHub akkaunt',
+         'Есть аккаунт — пропустите шаг. Akkaunt boʻlsa — oʻtkazib yuboring.',
+         ['Откройте github.com и нажмите **Sign up** · github.com → **Sign up**',
+          'Почта, пароль, имя латиницей · Pochta, parol, lotincha nom',
+          'Введите код из письма GitHub · Xatdagi kodni kiriting',
+          'Запишите логин и пароль · Login va parolni yozib qoʻying'], 'tools'),
+    card('Шаг 2 · Репозиторий · Repozitoriy',
+         'Пустая «папка» для проекта на GitHub. GitHubda loyiha uchun boʻsh «papka».',
+         ['**+** вверху справа → **New repository** · **+** yuqori oʻngda → **New repository**',
+          'Имя латиницей, например orzu-lms · Lotincha nom, masalan orzu-lms',
+          'Выберите **Private** · **Private** ni tanlang',
+          'Нажмите **Create repository** · **Create repository** ni bosing'], 'tools'),
+    card('Шаг 3 · Ссылка → Claude Code · Havola → Claude Code',
+         'Claude сам загрузит проект по ссылке. Claude havola orqali loyihani oʻzi yuklaydi.',
+         ['Скопируйте ссылку на странице репозитория (значок 📋) · Havolani nusxalang',
+          'VS Code → **File → Open Folder** → папка проекта · Loyiha papkasini oching',
+          'Нажмите **Copy** у промпта ниже, вставьте в Claude, вместо [ссылки] — свою · Promptni nusxalang, havolani almashtiring',
+          'Отправьте · Yuboring'], 'tools',
+         extra=PROMPT_RU + '\n\n' + PROMPT_UZ),
+    card('Шаг 4 · Проверка · Tekshirish',
+         'Убедимся, что проект на GitHub и секретов там нет. Loyiha GitHubda va sirlar yoʻqligiga ishonch hosil qilamiz.',
+         ['Claude просит войти — войдите и нажмите **Authorize** · Kirish soʻralsa — **Authorize**',
+          'Обновите страницу репозитория: файлы видны · Sahifani yangilang: fayllar koʻrinadi',
+          'Файла **.env** в списке нет · **.env** fayli yoʻq',
+          'Ошибка? Скопируйте её в Claude и напишите «исправь» · Xato boʻlsa — Claude ga yuboring: «tuzat»'], 'checklist'),
+    card('Шаг 5 · Доступ Бехрузу · Behruzga ruxsat',
+         'Бехруз сможет перенести проект на сервер клиники. Behruz loyihani klinika serveriga koʻchira oladi.',
+         ['**Settings → Collaborators → Add people** · **Settings → Collaborators → Add people**',
+          'Логин Бехруза (в чате урока) → **Add** · Behruz logini (dars chatida) → **Add**',
+          'Так же добавьте **aza9908** · **aza9908** ni ham qoʻshing'], 'handshake'),
+    text('**✓ После каждого шага — галочка в блоке 1**\n**✓ Har bir qadamdan keyin — 1-blokda belgi**', icon='checklist'),
+
     {'type': 'image', 'imageUrl': '/workbook/orzu4/oz4-05.f7eee6e02e.w2560.jpg', 'content': 'Дальше · Сервер клиники: VPS, свой адрес, репозиторий ai-projects, правила по данным', 'blockRole': 'slide'},
-    text('**Дальше: проект на сервере клиники · Keyingi qadam: loyiha klinika serverida**\n\n'
-         'Когда проект на GitHub, **Бехруз поможет перенести его на сервер клиники**. Loyiha GitHubda boʻlgach, **Behruz uni klinika serveriga koʻchirishga yordam beradi**.\n\n'
-         '**Сервер уже есть · Server tayyor**\n'
-         'VPS: 8 vCPU, около 32 ГБ RAM, диск 296 GiB, Debian 13. Работают Docker, Compose, Coolify, Traefik и HTTPS.\n'
-         'VPS: 8 vCPU, ~32 GB RAM, 296 GiB disk, Debian 13. Docker, Compose, Coolify, Traefik va HTTPS ishlaydi.\n\n'
-         '**Свой адрес · Oʻz manzili**\n'
-         'Домен orzumedical.uz: каждому проекту можно выделить поддомен. Сервер уже обслуживает рабочие системы клиники, поэтому ресурсы на 14 проектов Бехруз рассчитает отдельно.\n'
-         'orzumedical.uz domeni: har bir loyihaga subdomen ajratish mumkin. Server klinikaning ishchi tizimlariga ham xizmat qiladi, resurslarni Behruz alohida hisoblaydi.\n\n'
-         '**Репозиторий клиники · Klinika repozitoriysi**\n'
-         'Предлагается приватный репозиторий ai-projects под владением клиники: отдельная папка на каждый проект, изменения через pull request, у участников права write.\n'
-         'Klinikaga tegishli yopiq ai-projects repozitoriysi: har bir loyihaga alohida papka, oʻzgarishlar pull request orqali, ishtirokchilarda write huquqi.\n\n'
-         '**Как запускается · Qanday ishga tushadi**\n'
-         'Запуск на стороне клиники через Coolify/Compose: у каждого проекта своё приложение и свои лимиты. Пароли и ключи хранятся на сервере, не в GitHub.\n'
-         'Klinika tomonida Coolify/Compose orqali: har bir loyihaga alohida ilova va limitlar. Parol va kalitlar serverda saqlanadi, GitHubda emas.\n\n'
-         '**Данные · Maʼlumotlar**\n'
-         'Учимся на синтетических или обезличенных данных. Реальные данные пациентов и внешние AI-сервисы — только после согласования с ответственным лицом клиники. Для общей аналитики (DWH) — отдельная база PostgreSQL и доступ только для чтения.\n'
-         'Sintetik yoki anonimlashtirilgan maʼlumotlarda oʻrganamiz. Bemorlarning haqiqiy maʼlumotlari va tashqi AI-xizmatlar — faqat klinikaning masʼul shaxsi bilan kelishilgandan keyin.', icon='handshake'),
+    card('Дальше · Бехруз поможет · Behruz yordam beradi',
+         'Когда проект на GitHub, Бехруз переносит его на сервер клиники. Loyiha GitHubda boʻlgach, Behruz uni klinika serveriga koʻchiradi.',
+         ['Проект на GitHub и доступ Бехрузу дан · Loyiha GitHubda, Behruzga ruxsat berilgan',
+          'Ждите сообщения Бехруза в чате группы · Guruh chatida Behruz xabarini kuting'], 'handshake'),
+    card('Сервер клиники · Klinika serveri',
+         'VPS: 8 vCPU, около 32 ГБ RAM, диск 296 GiB, Debian 13. Работают Docker, Compose, Coolify, Traefik и HTTPS. Сервер уже обслуживает рабочие системы клиники, поэтому ресурсы на 14 проектов Бехруз рассчитает отдельно.',
+         ['Ничего делать не нужно — сервер готов · Hech narsa qilish shart emas — server tayyor'], 'database'),
+    card('Свой адрес · Oʻz manzili',
+         'Каждому проекту можно выделить поддомен orzumedical.uz. Har bir loyihaga orzumedical.uz subdomeni ajratiladi.',
+         ['Придумайте короткое имя для адреса, например lms.orzumedical.uz · Manzil uchun qisqa nom oʻylang'], 'rocket'),
+    card('Репозиторий клиники ai-projects · Klinika repozitoriysi',
+         'Приватный репозиторий под владением клиники: своя папка на каждый проект, изменения через pull request, у участников права write. Klinikaga tegishli yopiq repozitoriy: har loyihaga papka, oʻzgarishlar pull request orqali.',
+         ['Примите приглашение в ai-projects, когда оно придёт на почту · Taklif pochtaga kelganda qabul qiling'], 'tools'),
+    card('Как запускается · Qanday ishga tushadi',
+         'Запуск на стороне клиники через Coolify/Compose: у каждого проекта своё приложение и лимиты. Klinika tomonida Coolify/Compose orqali, har loyihaga alohida ilova va limitlar.',
+         ['Пароли и ключи не кладите в GitHub — они хранятся на сервере · Parol va kalitlarni GitHubga qoʻymang — ular serverda'], 'alert'),
+    card('Данные · Maʼlumotlar',
+         'Учимся на синтетических или обезличенных данных. Для общей аналитики (DWH) — отдельная база PostgreSQL и доступ только для чтения. Sintetik yoki anonim maʼlumotlarda oʻrganamiz.',
+         ['Реальные данные пациентов не загружайте · Bemorlarning haqiqiy maʼlumotlarini yuklamang',
+          'Реальные данные и внешние AI-сервисы — только после согласования с ответственным лицом клиники · Faqat masʼul shaxs bilan kelishib'], 'alert'),
 ]
 
 spec = {
