@@ -1,0 +1,366 @@
+{
+ "title": "Урок 4 · Проект на GitHub: 4 простых шага · 4-dars · Loyiha GitHubda: 4 oddiy qadam",
+ "category": "Orzu Medical",
+ "blocks": [
+  {
+   "type": "text",
+   "blockRole": "section",
+   "content": "Статус · Holat · 15 минут"
+  },
+  {
+   "type": "text",
+   "blockRole": "welcome",
+   "content": "Приветствуем, {{name}}! · Xush kelibsiz!\nOrzu Medical × AIRL · урок 4 · 90 минут\n\n**Что сегодня · Bugun nima qilamiz**\n\nСегодня у каждого проект будет на GitHub. Это нужно, чтобы Бехруз перенёс ваши проекты на сервер клиники.\nBugun har birimizning loyihamiz GitHubda boʻladi. Bu Behruz loyihalaringizni klinika serveriga koʻchirishi uchun kerak.\n\n**План · Reja**\n\n1. Проверяем домашку: 4 шага · Uy vazifasini tekshiramiz · 15 мин\n\n2. Делаем 4 шага вместе, по одному · 4 qadamni birga, bittadan qilamiz · 50 мин\n\n3. Доступ для Бехруза и демо · Behruz uchun ruxsat va demo · 20 мин\n\n4. Что дальше · Keyingi qadamlar · 5 мин"
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Домашка с прошлого урока · Oʻtgan darsdagi uy vazifasi**\n\n1. Зарегистрироваться на GitHub — github.com. GitHubda roʻyxatdan oʻtish.\n\n2. Создать новый репозиторий для своего проекта и дать ему название. Loyiha uchun yangi repozitoriy yaratish va nom berish.\n\n3. Скопировать ссылку на репозиторий и отправить её Claude Code. Repozitoriy havolasini nusxalab Claude Code ga yuborish.\n\n4. Загрузить проект в этот репозиторий. Loyihani shu repozitoriyga yuklash.\n\nНиже отметьте, что получилось. Сделали не всё — не страшно, сегодня доделаем вместе.\nQuyida nima chiqqanini belgilang. Hammasi boʻlmagan boʻlsa — qoʻrqmang, bugun birga tugatamiz.",
+   "options": {
+    "icon": "checklist"
+   }
+  },
+  {
+   "type": "status_board",
+   "blockRole": "task",
+   "content": "**Домашка: 4 шага · Uy vazifasi: 4 qadam**\nОтметьте у себя честно. Тренер сразу видит общую таблицу и может скачать её файлом. Oʻzingizda halol belgilang: trener umumiy jadvalni darhol koʻradi.",
+   "options": {
+    "self": true,
+    "required": true,
+    "icon": "checklist",
+    "rowField": "who",
+    "summaryField": "done",
+    "fields": [
+     {
+      "key": "who",
+      "title": "Кто я и мой проект · Men va loyiham",
+      "kind": "choice",
+      "choices": [
+       {
+        "value": "Мейлиева Феруза",
+        "label": "Мейлиева Феруза · LMS"
+       },
+       {
+        "value": "Нурмухамедова Мохира",
+        "label": "Нурмухамедова Мохира · Посещаемость"
+       },
+       {
+        "value": "Акбарова Наргиза",
+        "label": "Акбарова Наргиза · Ежедневный отчёт"
+       },
+       {
+        "value": "Низамова Севинч",
+        "label": "Низамова Севинч · Gemba Walk"
+       },
+       {
+        "value": "Ахамова Севара",
+        "label": "Ахамова Севара · Чек-лист медперсонала"
+       },
+       {
+        "value": "Абдусамадов Абдулазиз",
+        "label": "Абдусамадов Абдулазиз · Ассистенты врачей, Кайдзен-картирование"
+       },
+       {
+        "value": "Рустамова Нодира",
+        "label": "Рустамова Нодира · История болезни"
+       },
+       {
+        "value": "Джорабаева Зарина",
+        "label": "Джорабаева Зарина · Бронирование Bnovo, Отдел продаж"
+       },
+       {
+        "value": "Хайдаралыева Сугдиёна",
+        "label": "Хайдаралыева Сугдиёна · Электронная очередь, Smart Fitobar"
+       },
+       {
+        "value": "Махкамова Асел",
+        "label": "Махкамова Асел · Материальный отчёт"
+       },
+       {
+        "value": "Бахтиёр",
+        "label": "Бахтиёр · Помощник на Алисе"
+       },
+       {
+        "value": "Файзиева Малика",
+        "label": "Файзиева Малика · График отпусков"
+       },
+       {
+        "value": "Жиенкулова Айсулу",
+        "label": "Жиенкулова Айсулу · Кадровые документы"
+       },
+       {
+        "value": "Ахмедов Мадияр",
+        "label": "Ахмедов Мадияр · Подача предложения"
+       },
+       {
+        "value": "other",
+        "label": "Другой участник · Boshqa ishtirokchi"
+       }
+      ]
+     },
+     {
+      "key": "s1",
+      "title": "1 · Аккаунт GitHub · GitHub akkaunti",
+      "kind": "choice",
+      "choices": [
+       {
+        "value": "yes",
+        "label": "Сделал · Qildim",
+        "tone": "ok"
+       },
+       {
+        "value": "no",
+        "label": "Нет · Yoʻq",
+        "tone": "bad"
+       }
+      ]
+     },
+     {
+      "key": "s2",
+      "title": "2 · Репозиторий создан · Repozitoriy yaratildi",
+      "kind": "choice",
+      "choices": [
+       {
+        "value": "yes",
+        "label": "Сделал · Qildim",
+        "tone": "ok"
+       },
+       {
+        "value": "no",
+        "label": "Нет · Yoʻq",
+        "tone": "bad"
+       }
+      ]
+     },
+     {
+      "key": "s3",
+      "title": "3 · Ссылка дана Claude Code · Havola Claude Code ga berildi",
+      "kind": "choice",
+      "choices": [
+       {
+        "value": "yes",
+        "label": "Сделал · Qildim",
+        "tone": "ok"
+       },
+       {
+        "value": "no",
+        "label": "Нет · Yoʻq",
+        "tone": "bad"
+       }
+      ]
+     },
+     {
+      "key": "s4",
+      "title": "4 · Проект загружен · Loyiha yuklandi",
+      "kind": "choice",
+      "choices": [
+       {
+        "value": "yes",
+        "label": "Сделал · Qildim",
+        "tone": "ok"
+       },
+       {
+        "value": "no",
+        "label": "Нет · Yoʻq",
+        "tone": "bad"
+       }
+      ]
+     },
+     {
+      "key": "done",
+      "title": "Итог · Yakun",
+      "kind": "choice",
+      "choices": [
+       {
+        "value": "all",
+        "label": "Всё готово · Hammasi tayyor",
+        "tone": "ok"
+       },
+       {
+        "value": "part",
+        "label": "Частично · Qisman",
+        "tone": "warn"
+       },
+       {
+        "value": "none",
+        "label": "Не начинал · Boshlamadim",
+        "tone": "bad"
+       }
+      ]
+     },
+     {
+      "key": "blocker",
+      "title": "Где застрял · Qayerda qiyin boʻldi",
+      "kind": "text"
+     }
+    ]
+   }
+  },
+  {
+   "type": "input_text",
+   "blockRole": "exercise",
+   "content": "**Ссылка на мой репозиторий · Repozitoriyim havolasi**\nСкопируйте из браузера. Например: github.com/имя/проект. Brauzerdan nusxalang.",
+   "options": {
+    "icon": "rocket",
+    "required": true
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "section",
+   "content": "4 шага вместе · 4 qadam birga · 50 минут"
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Шаг 1 · Аккаунт GitHub · GitHub akkaunti** · 10 минут\n\nЕсть аккаунт — пропустите шаг. Akkaunt boʻlsa — oʻtkazib yuboring.\n\n1. Откройте github.com и нажмите **Sign up**. github.com ni oching va **Sign up** ni bosing.\n\n2. Введите рабочую почту, придумайте пароль и имя пользователя (латиницей, например feruza-orzu). Ish pochtasi, parol va foydalanuvchi nomi (lotincha).\n\n3. Откройте почту и введите код из письма GitHub. Pochtadagi GitHub kodini kiriting.\n\n4. Запишите логин и пароль в надёжное место. Login va parolni ishonchli joyga yozib qoʻying.",
+   "options": {
+    "icon": "tools"
+   }
+  },
+  {
+   "type": "checklist",
+   "blockRole": "task",
+   "content": "**Шаг 1 готов · 1-qadam tayyor**",
+   "options": {
+    "items": [
+     "Я вошёл в github.com · github.com ga kirdim"
+    ],
+    "required": true,
+    "icon": "checklist"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Шаг 2 · Новый репозиторий · Yangi repozitoriy** · 10 минут\n\n1. На github.com нажмите **+** вверху справа → **New repository**. Yuqori oʻng burchakda **+** → **New repository**.\n\n2. **Repository name** — название проекта латиницей через дефис, например orzu-lms или gemba-walk. Loyiha nomi lotincha, defis bilan.\n\n3. Выберите **Private** — проект видят только те, кому вы дадите доступ. **Private** ni tanlang.\n\n4. Галочки ниже НЕ ставьте. Нажмите **Create repository**. Pastdagi belgilarni qoʻymang. **Create repository** ni bosing.",
+   "options": {
+    "icon": "tools"
+   }
+  },
+  {
+   "type": "checklist",
+   "blockRole": "task",
+   "content": "**Шаг 2 готов · 2-qadam tayyor**",
+   "options": {
+    "items": [
+     "Репозиторий создан, он Private · Repozitoriy yaratildi, Private"
+    ],
+    "required": true,
+    "icon": "checklist"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Шаг 3 · Ссылка → Claude Code · Havola → Claude Code** · 15 минут\n\n1. На странице нового репозитория скопируйте ссылку: значок 📋 рядом с адресом https://github.com/… Yangi repozitoriy sahifasida havolani nusxalang.\n\n2. Откройте VS Code → **File → Open Folder** → папка вашего проекта (там, где MVP). VS Code da loyiha papkasini oching.\n\n3. Откройте панель Claude справа, нажмите «Копировать» у промпта ниже, вставьте, замените [вставьте ссылку] на свою ссылку и отправьте. Claude panelini oching, promptni nusxalang, havolani qoʻying va yuboring.\n\nПРОМПТ · Загрузить проект на GitHub\nВот ссылка на мой репозиторий на GitHub: [вставьте ссылку]. Загрузи в него весь мой проект из этой папки. Перед загрузкой проверь, что пароли, ключи и файл .env не попадут на GitHub. Если нужно войти в GitHub — скажи, что нажать. В конце дай ссылку и скажи, какие файлы загружены.\n\nPROMPT · Loyihani GitHubga yuklash\nMana GitHubdagi repozitoriyim havolasi: [havolani qoʻying]. Shu papkadagi butun loyihamni unga yukla. Yuklashdan oldin parollar, kalitlar va .env fayli GitHubga tushmasligini tekshir. GitHubga kirish kerak boʻlsa — nimani bosishni ayt. Oxirida havolani ber va qaysi fayllar yuklanganini ayt.",
+   "options": {
+    "icon": "tools"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Шаг 4 · Проект на GitHub · Loyiha GitHubda** · 15 минут\n\n1. Claude сам загрузит проект. Если он попросит войти в GitHub — откроется браузер: войдите и нажмите **Authorize**. Claude oʻzi yuklaydi. GitHubga kirish soʻralsa — brauzerda kiring va **Authorize** ni bosing.\n\n2. Обновите страницу репозитория в браузере. Должны появиться файлы вашего проекта. Brauzerda repozitoriy sahifasini yangilang: fayllar koʻrinishi kerak.\n\n3. Проверьте: файла **.env** в списке нет. **.env** fayli roʻyxatda yoʻqligini tekshiring.\n\nОшибка? Скопируйте её текст целиком Claude и напишите «исправь». Xato boʻlsa — matnini toʻliq Claude ga yuboring va «tuzat» deb yozing.",
+   "options": {
+    "icon": "tools"
+   }
+  },
+  {
+   "type": "checklist",
+   "blockRole": "task",
+   "content": "**Шаги 3 и 4 готовы · 3 va 4-qadam tayyor**",
+   "options": {
+    "items": [
+     "Ссылка отправлена Claude Code · Havola Claude Code ga yuborildi",
+     "Файлы проекта видны на GitHub · Loyiha fayllari GitHubda koʻrinadi",
+     "Файла .env на GitHub нет · .env fayli GitHubda yoʻq"
+    ],
+    "required": true,
+    "icon": "checklist"
+   }
+  },
+  {
+   "type": "input_text",
+   "blockRole": "exercise",
+   "content": "**Где застряли? · Qayerda qiyin boʻldi?**\nШаг и что написал Claude. Qadam va Claude nima yozgani.",
+   "options": {
+    "icon": "alert",
+    "required": false
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "section",
+   "content": "Доступ и демо · Ruxsat va demo · 20 минут"
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Доступ для Бехруза и тренера · Behruz va trener uchun ruxsat** · 5 минут\n\nБехруз перенесёт ваш проект на сервер клиники. Для этого ему нужен доступ. Behruz loyihangizni klinika serveriga koʻchiradi, unga ruxsat kerak.\n\n1. В репозитории: **Settings → Collaborators → Add people**. Repozitoriyda: **Settings → Collaborators → Add people**.\n\n2. Введите логин Бехруза (тренер напишет в чат урока) и **aza9908**, нажмите **Add**. Behruz loginini (trener chatga yozadi) va **aza9908** ni kiriting.",
+   "options": {
+    "icon": "handshake"
+   }
+  },
+  {
+   "type": "checklist",
+   "blockRole": "task",
+   "content": "**Доступ дан · Ruxsat berildi**",
+   "options": {
+    "items": [
+     "Бехруз добавлен · Behruz qoʻshildi",
+     "aza9908 добавлен · aza9908 qoʻshildi"
+    ],
+    "required": true,
+    "icon": "checklist"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Демо · 30 секунд на человека · Demo · har biriga 30 soniya**\n\nВключите показ экрана и покажите страницу своего репозитория с файлами. Ekranni yoqing va repozitoriy sahifasini fayllar bilan koʻrsating.",
+   "options": {
+    "icon": "rocket"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "section",
+   "content": "Что дальше · Keyingi qadamlar · 5 минут"
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Как работать дальше · Bundan keyin qanday ishlaymiz**\n\n1. Бехруз переносит проекты на сервер клиники. Behruz loyihalarni klinika serveriga koʻchiradi.\n\n2. После каждого изменения в проекте просите Claude сохранить его на GitHub. Har bir oʻzgarishdan keyin Claude dan GitHubga saqlashni soʻrang.\n\nПРОМПТ · Сохранить изменения на GitHub\nСохрани все мои изменения на GitHub и коротко напиши, что изменилось.",
+   "options": {
+    "icon": "checklist"
+   }
+  },
+  {
+   "type": "input_select",
+   "blockRole": "exercise",
+   "content": "**Мой проект готов к переносу на сервер клиники? · Loyiham klinika serveriga koʻchirishga tayyormi?**",
+   "options": {
+    "icon": "question",
+    "choices": [
+     "Да, всё на GitHub · Ha, hammasi GitHubda",
+     "Почти, нужна помощь · Deyarli, yordam kerak",
+     "Нет, проект ещё не на GitHub · Yoʻq, hali GitHubda emas"
+    ]
+   }
+  },
+  {
+   "type": "checklist",
+   "blockRole": "task",
+   "content": "**До следующего урока · Keyingi darsgacha**\nЗастряли? Пишите в чат группы сразу. Qiyin boʻlsa, guruh chatiga darhol yozing.",
+   "options": {
+    "items": [
+     "Проект на GitHub, доступ у Бехруза и aza9908 · Loyiha GitHubda, ruxsat berilgan",
+     "Изменения сохраняю на GitHub через Claude · Oʻzgarishlarni Claude orqali GitHubga saqlayman"
+    ],
+    "required": false,
+    "icon": "checklist"
+   }
+  }
+ ]
+}
