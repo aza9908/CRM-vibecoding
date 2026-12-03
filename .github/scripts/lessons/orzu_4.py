@@ -91,6 +91,24 @@ blocks = [
          '**Settings → Collaborators → Add people** → Behruz logini (dars chatida) va **aza9908**.\n\n'
          'Ошибка? Скопируйте её целиком в Claude и напишите «исправь». Xato boʻlsa — Claude ga yuboring va «tuzat» deb yozing.', icon='tools'),
     text('**После каждого шага вернитесь в блок 1 и поставьте галочку ✓**\n**Har bir qadamdan keyin 1-blokka qaytib belgilang ✓**', icon='checklist'),
+    {'type': 'image', 'imageUrl': '/workbook/orzu4/oz4-05.f7eee6e02e.w2560.jpg', 'content': 'Дальше · Сервер клиники: VPS, свой адрес, репозиторий ai-projects, правила по данным', 'blockRole': 'slide'},
+    text('**Дальше: проект на сервере клиники · Keyingi qadam: loyiha klinika serverida**\n\n'
+         'Когда проект на GitHub, **Бехруз поможет перенести его на сервер клиники**. Loyiha GitHubda boʻlgach, **Behruz uni klinika serveriga koʻchirishga yordam beradi**.\n\n'
+         '**Сервер уже есть · Server tayyor**\n'
+         'VPS: 8 vCPU, около 32 ГБ RAM, диск 296 GiB, Debian 13. Работают Docker, Compose, Coolify, Traefik и HTTPS.\n'
+         'VPS: 8 vCPU, ~32 GB RAM, 296 GiB disk, Debian 13. Docker, Compose, Coolify, Traefik va HTTPS ishlaydi.\n\n'
+         '**Свой адрес · Oʻz manzili**\n'
+         'Домен orzumedical.uz: каждому проекту можно выделить поддомен. Сервер уже обслуживает рабочие системы клиники, поэтому ресурсы на 14 проектов Бехруз рассчитает отдельно.\n'
+         'orzumedical.uz domeni: har bir loyihaga subdomen ajratish mumkin. Server klinikaning ishchi tizimlariga ham xizmat qiladi, resurslarni Behruz alohida hisoblaydi.\n\n'
+         '**Репозиторий клиники · Klinika repozitoriysi**\n'
+         'Предлагается приватный репозиторий ai-projects под владением клиники: отдельная папка на каждый проект, изменения через pull request, у участников права write.\n'
+         'Klinikaga tegishli yopiq ai-projects repozitoriysi: har bir loyihaga alohida papka, oʻzgarishlar pull request orqali, ishtirokchilarda write huquqi.\n\n'
+         '**Как запускается · Qanday ishga tushadi**\n'
+         'Запуск на стороне клиники через Coolify/Compose: у каждого проекта своё приложение и свои лимиты. Пароли и ключи хранятся на сервере, не в GitHub.\n'
+         'Klinika tomonida Coolify/Compose orqali: har bir loyihaga alohida ilova va limitlar. Parol va kalitlar serverda saqlanadi, GitHubda emas.\n\n'
+         '**Данные · Maʼlumotlar**\n'
+         'Учимся на синтетических или обезличенных данных. Реальные данные пациентов и внешние AI-сервисы — только после согласования с ответственным лицом клиники. Для общей аналитики (DWH) — отдельная база PostgreSQL и доступ только для чтения.\n'
+         'Sintetik yoki anonimlashtirilgan maʼlumotlarda oʻrganamiz. Bemorlarning haqiqiy maʼlumotlari va tashqi AI-xizmatlar — faqat klinikaning masʼul shaxsi bilan kelishilgandan keyin.', icon='handshake'),
 ]
 
 spec = {
