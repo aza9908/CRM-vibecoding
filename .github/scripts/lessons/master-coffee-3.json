@@ -14,19 +14,19 @@
   },
   {
    "type": "image",
-   "imageUrl": "/workbook/master-coffee/mc3-01.647315d5f6.w2560.jpg",
+   "imageUrl": "/workbook/master-coffee/mc3-01.e1e4007d14.w2560.jpg",
    "content": "Урок 3 · Как устроена наша система: статус, архитектура, своя часть",
    "blockRole": "slide"
   },
   {
    "type": "image",
-   "imageUrl": "/workbook/master-coffee/mc3-02.1b1a73f6b0.w2560.jpg",
+   "imageUrl": "/workbook/master-coffee/mc3-02.41dcebeaab.w2560.jpg",
    "content": "Полтора часа: план урока",
    "blockRole": "slide"
   },
   {
    "type": "image",
-   "imageUrl": "/workbook/master-coffee/mc3-03.87d5ac132b.w2560.jpg",
+   "imageUrl": "/workbook/master-coffee/mc3-03.5727609932.w2560.jpg",
    "content": "Статус проекта: каждый пишет сам в LMS",
    "blockRole": "slide"
   },
@@ -178,25 +178,25 @@
   },
   {
    "type": "image",
-   "imageUrl": "/workbook/master-coffee/mc3-04.0160a9442e.w2560.jpg",
+   "imageUrl": "/workbook/master-coffee/mc3-04.9a278cdbfa.w2560.jpg",
    "content": "Вся система на одном слайде: браузер, адрес, сервер, база, 1С",
    "blockRole": "slide"
   },
   {
    "type": "image",
-   "imageUrl": "/workbook/master-coffee/mc3-05.98b4af1321.w2560.jpg",
+   "imageUrl": "/workbook/master-coffee/mc3-05.6955571d7c.w2560.jpg",
    "content": "DNS: адрес, который ведёт к серверу компании",
    "blockRole": "slide"
   },
   {
    "type": "image",
-   "imageUrl": "/workbook/master-coffee/mc3-06.dac1c9735b.w2560.jpg",
+   "imageUrl": "/workbook/master-coffee/mc3-06.faab1138fe.w2560.jpg",
    "content": "Бэкенд и фронтенд: кто что делает",
    "blockRole": "slide"
   },
   {
    "type": "image",
-   "imageUrl": "/workbook/master-coffee/mc3-07.24fff4b38e.w2560.jpg",
+   "imageUrl": "/workbook/master-coffee/mc3-07.959d620a7a.w2560.jpg",
    "content": "Крон-воркеры: данные из 1С по расписанию в общую таблицу",
    "blockRole": "slide"
   },
@@ -216,13 +216,13 @@
   },
   {
    "type": "image",
-   "imageUrl": "/workbook/master-coffee/mc3-08.8d9cf12970.w2560.jpg",
+   "imageUrl": "/workbook/master-coffee/mc3-08.6b4ae9b40f.w2560.jpg",
    "content": "Роли: отдел × город",
    "blockRole": "slide"
   },
   {
    "type": "image",
-   "imageUrl": "/workbook/master-coffee/mc3-09.2f19a6c45b.w2560.jpg",
+   "imageUrl": "/workbook/master-coffee/mc3-09.1ebe0fca38.w2560.jpg",
    "content": "Данные идут дальше: продажи → склад → курьеры → баристы",
    "blockRole": "slide"
   },
@@ -242,7 +242,7 @@
   },
   {
    "type": "image",
-   "imageUrl": "/workbook/master-coffee/mc3-10.43a82d5ada.w2560.jpg",
+   "imageUrl": "/workbook/master-coffee/mc3-10.d0672f8b3a.w2560.jpg",
    "content": "Каждый развивает и поддерживает свою часть системы",
    "blockRole": "slide"
   },
@@ -267,7 +267,7 @@
   },
   {
    "type": "image",
-   "imageUrl": "/workbook/master-coffee/mc3-11.3ae2d50b8c.w2560.jpg",
+   "imageUrl": "/workbook/master-coffee/mc3-11.7ceca7390a.w2560.jpg",
    "content": "Три упражнения на своём проекте",
    "blockRole": "slide"
   },
@@ -351,7 +351,7 @@
   },
   {
    "type": "image",
-   "imageUrl": "/workbook/master-coffee/mc3-12.9a89a13070.w2560.jpg",
+   "imageUrl": "/workbook/master-coffee/mc3-12.f46c05abfc.w2560.jpg",
    "content": "Демо и задачи до следующего урока",
    "blockRole": "slide"
   },
