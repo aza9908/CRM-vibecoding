@@ -31,6 +31,14 @@ export function useScrollAlong(ref: React.RefObject<HTMLElement | null>): void {
           el.scrollTop = 0;
           return;
         }
+        // Scroll the column's own content only once it is pinned at its
+        // sticky offset. Before that (the page is still scrolling the video
+        // past), the whole column moves with the page — moving its content
+        // too pushed the top panels (timer) out of view. Scrolling back up
+        // always brings the content back towards its start.
+        const stickyTop = parseFloat(getComputedStyle(el).top) || 0;
+        const pinned = el.getBoundingClientRect().top <= stickyTop + 1;
+        if (!pinned && delta > 0) return;
         el.scrollTop += delta;
       });
     };
