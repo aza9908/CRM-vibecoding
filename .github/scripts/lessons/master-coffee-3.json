@@ -1,0 +1,381 @@
+{
+ "title": "Урок 3 Master Coffee · Как устроена наша система",
+ "category": "Master Coffee",
+ "blocks": [
+  {
+   "type": "text",
+   "blockRole": "section",
+   "content": "1 · Статус проекта и как устроена система"
+  },
+  {
+   "type": "text",
+   "blockRole": "welcome",
+   "content": "Приветствуем, {{name}}!\nMaster Coffee × AIRL · урок 3 · Как устроена наша система\n\n**Что сегодня**\n\nКаждый отдел строит свою часть одной системы компании. Сначала отмечаем статус своего проекта, потом разбираем, из чего состоит система, и находим в ней своё место."
+  },
+  {
+   "type": "image",
+   "imageUrl": "/workbook/master-coffee/mc3-01.647315d5f6.w2560.jpg",
+   "content": "Урок 3 · Как устроена наша система: статус, архитектура, своя часть",
+   "blockRole": "slide"
+  },
+  {
+   "type": "image",
+   "imageUrl": "/workbook/master-coffee/mc3-02.1b1a73f6b0.w2560.jpg",
+   "content": "Полтора часа: план урока",
+   "blockRole": "slide"
+  },
+  {
+   "type": "image",
+   "imageUrl": "/workbook/master-coffee/mc3-03.87d5ac132b.w2560.jpg",
+   "content": "Статус проекта: каждый пишет сам в LMS",
+   "blockRole": "slide"
+  },
+  {
+   "type": "input_text",
+   "blockRole": "exercise",
+   "content": "**Как дела.** Что получилось с прошлого урока и что мешает? Две-три строки.",
+   "options": {
+    "icon": "pen",
+    "required": true
+   }
+  },
+  {
+   "type": "status_board",
+   "blockRole": "task",
+   "content": "**Статус моего проекта**\nЗаполните свою строку сами. Тренер и руководитель сразу видят общую таблицу.",
+   "options": {
+    "self": true,
+    "required": true,
+    "icon": "checklist",
+    "rowField": "dept",
+    "summaryField": "status",
+    "fields": [
+     {
+      "key": "dept",
+      "title": "Отдел",
+      "kind": "choice",
+      "choices": [
+       {
+        "value": "Продажи и склад · Алматы",
+        "label": "Продажи и склад · Алматы"
+       },
+       {
+        "value": "Распределительный центр",
+        "label": "Распределительный центр"
+       },
+       {
+        "value": "Контроль качества",
+        "label": "Контроль качества"
+       },
+       {
+        "value": "Обжарка",
+        "label": "Обжарка"
+       },
+       {
+        "value": "Закупки",
+        "label": "Закупки"
+       },
+       {
+        "value": "Маркетинг",
+        "label": "Маркетинг"
+       },
+       {
+        "value": "Управление · Астана",
+        "label": "Управление · Астана"
+       }
+      ]
+     },
+     {
+      "key": "version",
+      "title": "Версия программы",
+      "kind": "text",
+      "placeholder": "например, v0.1"
+     },
+     {
+      "key": "repo",
+      "title": "В репозитории",
+      "kind": "choice",
+      "choices": [
+       {
+        "value": "no",
+        "label": "Ещё нет",
+        "tone": "muted"
+       },
+       {
+        "value": "branch",
+        "label": "В моей ветке",
+        "tone": "warn"
+       },
+       {
+        "value": "main",
+        "label": "В main",
+        "tone": "ok"
+       }
+      ]
+     },
+     {
+      "key": "data1c",
+      "title": "Данные из 1С",
+      "kind": "choice",
+      "choices": [
+       {
+        "value": "no",
+        "label": "Пока тестовые",
+        "tone": "muted"
+       },
+       {
+        "value": "try",
+        "label": "Подключаю",
+        "tone": "warn"
+       },
+       {
+        "value": "yes",
+        "label": "Читает из 1С",
+        "tone": "ok"
+       }
+      ]
+     },
+     {
+      "key": "users",
+      "title": "Кто из коллег пользуется",
+      "kind": "text",
+      "placeholder": "имена или «пока никто»"
+     },
+     {
+      "key": "status",
+      "title": "Статус",
+      "kind": "choice",
+      "choices": [
+       {
+        "value": "plan",
+        "label": "По плану",
+        "tone": "ok"
+       },
+       {
+        "value": "risk",
+        "label": "Есть риск",
+        "tone": "warn"
+       },
+       {
+        "value": "late",
+        "label": "Отстаёт",
+        "tone": "bad"
+       }
+      ]
+     },
+     {
+      "key": "done",
+      "title": "Что сделано с прошлого урока",
+      "kind": "text"
+     },
+     {
+      "key": "blocker",
+      "title": "Что мешает прямо сейчас",
+      "kind": "text"
+     }
+    ]
+   }
+  },
+  {
+   "type": "image",
+   "imageUrl": "/workbook/master-coffee/mc3-04.0160a9442e.w2560.jpg",
+   "content": "Вся система на одном слайде: браузер, адрес, сервер, база, 1С",
+   "blockRole": "slide"
+  },
+  {
+   "type": "image",
+   "imageUrl": "/workbook/master-coffee/mc3-05.98b4af1321.w2560.jpg",
+   "content": "DNS: адрес, который ведёт к серверу компании",
+   "blockRole": "slide"
+  },
+  {
+   "type": "image",
+   "imageUrl": "/workbook/master-coffee/mc3-06.dac1c9735b.w2560.jpg",
+   "content": "Бэкенд и фронтенд: кто что делает",
+   "blockRole": "slide"
+  },
+  {
+   "type": "image",
+   "imageUrl": "/workbook/master-coffee/mc3-07.24fff4b38e.w2560.jpg",
+   "content": "Крон-воркеры: данные из 1С по расписанию в общую таблицу",
+   "blockRole": "slide"
+  },
+  {
+   "type": "test",
+   "blockRole": "exercise",
+   "content": "**Проверка · Данные.** Кто забирает данные из 1С и кладёт их в общую таблицу?",
+   "options": {
+    "icon": "question",
+    "choices": [
+     "Сотрудник переносит руками раз в день",
+     "Крон-воркеры по расписанию, только чтение",
+     "Браузер сотрудника, когда он открывает сайт"
+    ],
+    "correctIndex": 1
+   }
+  },
+  {
+   "type": "image",
+   "imageUrl": "/workbook/master-coffee/mc3-08.8d9cf12970.w2560.jpg",
+   "content": "Роли: отдел × город",
+   "blockRole": "slide"
+  },
+  {
+   "type": "image",
+   "imageUrl": "/workbook/master-coffee/mc3-09.2f19a6c45b.w2560.jpg",
+   "content": "Данные идут дальше: продажи → склад → курьеры → баристы",
+   "blockRole": "slide"
+  },
+  {
+   "type": "test",
+   "blockRole": "exercise",
+   "content": "**Проверка · Роли.** Почему сотрудник склада в Астане не видит клиентов отдела продаж Алматы?",
+   "options": {
+    "icon": "question",
+    "choices": [
+     "У них разные адреса сайта",
+     "Бэкенд показывает данные по роли: отдел и город",
+     "Им нужно установить другую программу"
+    ],
+    "correctIndex": 1
+   }
+  },
+  {
+   "type": "image",
+   "imageUrl": "/workbook/master-coffee/mc3-10.43a82d5ada.w2560.jpg",
+   "content": "Каждый развивает и поддерживает свою часть системы",
+   "blockRole": "slide"
+  },
+  {
+   "type": "test",
+   "blockRole": "exercise",
+   "content": "**Проверка · Своя часть.** Нужно поменять общее подключение к 1С в папке shared/. Как правильно?",
+   "options": {
+    "icon": "question",
+    "choices": [
+     "Поменять прямо в main, чтобы быстрее",
+     "Через свою ветку и pull request с проверкой",
+     "Попросить каждый отдел поменять у себя"
+    ],
+    "correctIndex": 1
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "section",
+   "content": "2 · Своя часть системы: упражнения и демо"
+  },
+  {
+   "type": "image",
+   "imageUrl": "/workbook/master-coffee/mc3-11.3ae2d50b8c.w2560.jpg",
+   "content": "Три упражнения на своём проекте",
+   "blockRole": "slide"
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Упражнение 1 · Моя часть на схеме**\nВидно, где ваш отдел в общей системе.\n\n**Что сделать**\n1. Откройте общий репозиторий master-coffee в VS Code\n2. Нажмите «Копировать», вставьте в Claude Code, замените слова в квадратных скобках и отправьте\n\nПРОМПТ · Упражнение 1\nЯ из отдела [мой отдел], город [город]. Посмотри мою папку в репозитории и нарисуй схему в файле SYSTEM.md в моей папке: какие данные мой отдел берёт из общей таблицы (из 1С), что мой отдел добавляет сам, и какому отделу передаёт дальше. Покажи схему и объясни простыми словами.\n\n**Готово, когда:** В вашей папке есть SYSTEM.md со схемой: беру → добавляю → передаю.",
+   "options": {
+    "icon": "tools"
+   }
+  },
+  {
+   "type": "checklist",
+   "blockRole": "task",
+   "content": "**Упражнение 1 готово**",
+   "options": {
+    "items": [
+     "SYSTEM.md со схемой моей части готов"
+    ],
+    "required": true,
+    "icon": "checklist"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Упражнение 2 · Роли и доступ**\nБэкенд должен знать, кто в вашем отделе что видит и что меняет.\n\n**Что сделать**\n1. В том же чате нажмите «Копировать» и отправьте\n2. Проверьте таблицу: всё ли верно для вашего отдела\n\nПРОМПТ · Упражнение 2\nДобавь в SYSTEM.md раздел «Роли»: таблица, кто в моём отделе что видит и что может менять, отдельно для Алматы и Астаны. Спроси меня, если не знаешь, какие роли есть в отделе. Ничего не меняй в папке shared/.\n\n**Готово, когда:** В SYSTEM.md есть таблица ролей по городам.",
+   "options": {
+    "icon": "tools"
+   }
+  },
+  {
+   "type": "checklist",
+   "blockRole": "task",
+   "content": "**Упражнение 2 готово**",
+   "options": {
+    "items": [
+     "Таблица ролей моего отдела готова"
+    ],
+    "required": true,
+    "icon": "checklist"
+   }
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Упражнение 3 · Передача дальше**\nДоговариваемся с соседним отделом, что именно передаём.\n\n**Что сделать**\n1. Нажмите «Копировать», вставьте, замените слова в скобках и отправьте\n2. Создайте pull request и отправьте ссылку в чат урока\n\nПРОМПТ · Упражнение 3\nДобавь в SYSTEM.md раздел «Передача»: что мой отдел передаёт отделу [соседний отдел] — какие поля, какой статус и когда. Например: заказ собран → курьер видит адрес и время. Затем сохрани изменения в моей ветке и открой pull request.\n\n**Готово, когда:** Pull request открыт, ссылка в чате.",
+   "options": {
+    "icon": "tools"
+   }
+  },
+  {
+   "type": "checklist",
+   "blockRole": "task",
+   "content": "**Упражнение 3 готово**",
+   "options": {
+    "items": [
+     "Раздел «Передача» готов, pull request открыт"
+    ],
+    "required": true,
+    "icon": "checklist"
+   }
+  },
+  {
+   "type": "input_text",
+   "blockRole": "exercise",
+   "content": "**Моя часть системы.** Одна строка: что беру · что добавляю · кому передаю.",
+   "options": {
+    "icon": "rocket",
+    "required": true
+   }
+  },
+  {
+   "type": "input_text",
+   "blockRole": "exercise",
+   "content": "**Где застряли?** Какое упражнение и что ответил Claude. Тренер поможет в чате.",
+   "options": {
+    "icon": "alert",
+    "required": false
+   }
+  },
+  {
+   "type": "image",
+   "imageUrl": "/workbook/master-coffee/mc3-12.9a89a13070.w2560.jpg",
+   "content": "Демо и задачи до следующего урока",
+   "blockRole": "slide"
+  },
+  {
+   "type": "text",
+   "blockRole": "task",
+   "content": "**Демо · 2 минуты на отдел**\n\n1. Схема: что беру, что добавляю, кому передаю.\n\n2. Роли вашего отдела по городам.\n\n3. Одна передача соседнему отделу.",
+   "options": {
+    "icon": "rocket"
+   }
+  },
+  {
+   "type": "checklist",
+   "blockRole": "task",
+   "content": "**До следующего урока**\nКаждый день пишите в чат три строки: что сделал, что сделаю, что мешает.",
+   "options": {
+    "items": [
+     "Схема и роли — в своей папке, pull request влит",
+     "Договорился с соседним отделом о передаче",
+     "Показал свою часть 2–3 коллегам и записал замечания"
+    ],
+    "required": false,
+    "icon": "checklist"
+   }
+  }
+ ]
+}
