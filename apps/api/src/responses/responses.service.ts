@@ -71,13 +71,27 @@ export class ResponsesService {
    * exists yet. Used to resolve an `input_file` block's stored `file:<key>`
    * answer before minting a presigned download URL
    * (`GET /sessions/:id/responses/:participantId/:blockId/download`).
+   *
+   * Scoped to `sessionId`: the participant must belong to that session. The
+   * controller only checks that the caller owns the session, so without this
+   * join a teacher could pass their own session id with another org's
+   * participant id and read that org's file.
    */
-  async getOne(participantId: string, blockId: string) {
+  async getOne(sessionId: string, participantId: string, blockId: string) {
     const [row] = await this.db
-      .select()
+      .select({
+        id: responses.id,
+        participantId: responses.participantId,
+        blockId: responses.blockId,
+        answerText: responses.answerText,
+        isCompleted: responses.isCompleted,
+        updatedAt: responses.updatedAt,
+      })
       .from(responses)
+      .innerJoin(participants, eq(responses.participantId, participants.id))
       .where(
         and(
+          eq(participants.sessionId, sessionId),
           eq(responses.participantId, participantId),
           eq(responses.blockId, blockId),
         ),

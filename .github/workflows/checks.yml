@@ -1,0 +1,29 @@
+name: Checks
+
+# Quality gate: build shared types, lint, typecheck and test every workspace.
+# Read-only: no secrets, no deploy. Tests use an in-process Postgres (PGlite),
+# so no database service is needed.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check

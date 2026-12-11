@@ -17,6 +17,8 @@
     "start:web": "npm run start --workspace=@lms/web",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "check": "npm run build --workspace=@lms/shared && npm run lint && npm run typecheck && npm test",
     "db:generate": "npm run drizzle:generate --workspace=@lms/api",
     "db:migrate": "npm run drizzle:migrate --workspace=@lms/api"
   },

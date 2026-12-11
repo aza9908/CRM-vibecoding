@@ -1025,6 +1025,12 @@ export class SessionGateway
       );
       return { ok: false, focusedBlockId: null };
     }
+    // Tenant isolation: a user may only join sessions of their own org.
+    // Room membership is what the other handlers trust, so check it here.
+    if (!(await this.userInSessionOrg(identity, sessionId))) {
+      this.logger.warn(`user ${identity.sub} attempted to join foreign-org session ${sessionId}`);
+      return { ok: false, focusedBlockId: null };
+    }
 
     await socket.join(room(sessionId));
 
@@ -1129,6 +1135,9 @@ export class SessionGateway
 
     const { sessionId, blockId } = body ?? ({} as FocusSetPayload);
     if (!sessionId || !blockId) return { ok: false };
+    if (!socket.rooms.has(teachersRoom(sessionId)) && !(await this.userInSessionOrg(identity, sessionId))) {
+      return { ok: false };
+    }
 
     // Ensure teacher is in the room even if join raced.
     await socket.join(room(sessionId));
@@ -1178,6 +1187,21 @@ export class SessionGateway
   }
 
   // ── Q&A ────────────────────────────────────────────────────────────────
+
+  /**
+   * True when a user (teacher/student/admin) belongs to the session's org.
+   * Participants are bound to one session by their token and are checked by
+   * the callers, so they pass here.
+   */
+  private async userInSessionOrg(identity: SocketIdentity, sessionId: string): Promise<boolean> {
+    if (isParticipant(identity)) return true;
+    try {
+      await this.sessions.assertSessionInOrg(sessionId, identity.orgId);
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   /** Resolve sender + make sure the socket may act in this session. */
   private async qaActor(
@@ -1324,6 +1348,7 @@ export class SessionGateway
 
     // Auto-join if the client skipped/raced session:join.
     if (!socket.rooms.has(room(sessionId))) {
+      if (!(await this.userInSessionOrg(identity, sessionId))) return { ok: false };
       await socket.join(room(sessionId));
       if (!isParticipant(identity) && isStaffRole(identity.role)) {
         await socket.join(teachersRoom(sessionId));
