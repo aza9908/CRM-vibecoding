@@ -670,7 +670,7 @@ export class SessionsController {
       await this.sessions.assertSessionInOrg(id, principal.orgId);
     }
 
-    const response = await this.responses.getOne(participantId, blockId);
+    const response = await this.responses.getOne(id, participantId, blockId);
     if (!response?.answerText?.startsWith(FILE_ANSWER_PREFIX)) {
       throw new NotFoundException('response_not_found');
     }
