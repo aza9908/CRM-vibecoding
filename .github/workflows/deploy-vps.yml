@@ -350,7 +350,9 @@ jobs:
               sed 's/--> statement-breakpoint//' "$f" | $PSQL -1 -f -
             done
             $PSQL -c "create table if not exists _deploy_migrations (name text primary key, applied_at timestamptz not null default now())" </dev/null
-            for n in 0012_lesson_category.sql 0013_pulse_checks.sql 0014_lesson_analyses.sql 0015_session_sections.sql 0016_participant_removed.sql 0017_participant_contacts.sql 0018_status_boards.sql 0019_ai_reports.sql 0020_session_events.sql; do
+            # Every file was just applied: record them all so the deploy step skips them.
+            for f in $(ls apps/api/drizzle/0*.sql | LC_ALL=C sort); do
+              n=$(basename "$f")
               $PSQL -c "insert into _deploy_migrations (name) values ('$n') on conflict do nothing" </dev/null
             done
           else
@@ -1080,11 +1082,17 @@ jobs:
 
           # Build first: if the build fails, the running containers stay untouched.
           $DC --env-file "$ENV_FILE" -f docker-compose.prod.yml build api web
-          # Database migrations that this release needs, applied through the
-          # still-running API container before the new one starts. Each file
+          # Database migrations, applied through the still-running API
+          # container before the new one starts: every apps/api/drizzle/0*.sql
+          # in name order, so a new migration needs no edit here. Each file
           # runs once (recorded in _deploy_migrations), in one transaction.
-          for f in apps/api/drizzle/0012_lesson_category.sql apps/api/drizzle/0013_pulse_checks.sql apps/api/drizzle/0014_lesson_analyses.sql apps/api/drizzle/0015_session_sections.sql apps/api/drizzle/0016_participant_removed.sql apps/api/drizzle/0017_participant_contacts.sql apps/api/drizzle/0018_status_boards.sql apps/api/drizzle/0019_ai_reports.sql apps/api/drizzle/0020_session_events.sql; do
-            [ -f "$f" ] || { echo "missing migration $f"; exit 1; }
+          # 0000-0011 predate the ledger and are already in every database
+          # this deploys to (a fresh database gets all files in db-to-vps),
+          # so they are skipped instead of being run a second time.
+          MIGRATIONS=$(ls apps/api/drizzle/0*.sql | LC_ALL=C sort)
+          [ -n "$MIGRATIONS" ] || { echo "no migrations found in apps/api/drizzle"; exit 1; }
+          for f in $MIGRATIONS; do
+            case "$(basename "$f")" in 000[0-9]_*|001[01]_*) continue ;; esac
             echo "== migration $f"
             { basename "$f"; cat "$f"; } | docker exec -i -w /app/apps/api lms-api-1 node -e '
               const input = require("fs").readFileSync(0, "utf8");
