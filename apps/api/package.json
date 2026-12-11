@@ -10,10 +10,11 @@
     "start:prod": "node dist/main",
     "drizzle:generate": "drizzle-kit generate",
     "drizzle:migrate": "drizzle-kit migrate",
-    "lint": "eslint \"src/**/*.ts\"",
-    "test": "jest --passWithNoTests",
-    "test:providers": "node --test test/ai-providers.test.cjs",
-    "seed:workbook": "ts-node src/db/seed-workbook.ts"
+    "lint": "eslint src test",
+    "test": "nest build && node --require ts-node/register/transpile-only --test --test-reporter=spec test/*.test.ts test/*.test.cjs",
+    "test:providers": "nest build && node --test --test-reporter=spec test/ai-providers.test.cjs",
+    "seed:workbook": "ts-node src/db/seed-workbook.ts",
+    "typecheck": "tsc -p test/tsconfig.json"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -47,6 +48,8 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@eslint/js": "^9.39.5",
     "@nestjs/cli": "^11.0.0",
     "@nestjs/testing": "^11.0.0",
     "@types/cookie-parser": "^1.4.8",
@@ -58,7 +61,9 @@
     "@types/pg": "^8.11.10",
     "dotenv": "^16.6.1",
     "drizzle-kit": "^0.30.0",
+    "eslint": "^9.39.5",
     "ts-node": "^10.9.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.75.0"
   }
 }
