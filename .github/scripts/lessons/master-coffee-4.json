@@ -1,0 +1,14 @@
+{
+ "title": "Урок 4 Master Coffee · Обсуждение",
+ "category": "Master Coffee",
+ "blocks": [
+  {"type": "text", "blockRole": "section", "content": "Обсуждение"},
+  {"type": "text", "blockRole": "welcome", "content": "Приветствуем, {{name}}!\nMaster Coffee × AIRL · урок 4 · Обсуждение\n\n**Что сегодня**\n\nБез презентации. Обсуждаем по кругу, где сейчас проект каждого отдела, что мешает и что делаем дальше. Ответы пишите ниже — тренер видит их сразу."},
+  {"type": "text", "blockRole": "task", "content": "**Вопросы для обсуждения · 2–3 минуты на отдел**\n\n1. Что уже работает в вашей программе?\n\n2. Что сделали с прошлого урока?\n\n3. Что мешает прямо сейчас?\n\n4. Что нужно от тренеров или от других отделов?\n\n5. Какой следующий шаг до следующего урока?", "options": {"icon": "question"}},
+  {"type": "input_text", "blockRole": "exercise", "content": "**Мой отдел и что уже работает.** Отдел и две-три строки о том, что уже работает.", "options": {"icon": "pen", "required": true}},
+  {"type": "input_text", "blockRole": "exercise", "content": "**Что сделано с прошлого урока.**", "options": {"icon": "checklist"}},
+  {"type": "input_text", "blockRole": "exercise", "content": "**Что мешает прямо сейчас.** Честно — поможем.", "options": {"icon": "alert"}},
+  {"type": "input_text", "blockRole": "exercise", "content": "**Что нужно от тренеров или других отделов.**", "options": {"icon": "handshake"}},
+  {"type": "input_text", "blockRole": "exercise", "content": "**Мой следующий шаг до следующего урока.** Одно конкретное действие.", "options": {"icon": "rocket", "required": true}}
+ ]
+}
